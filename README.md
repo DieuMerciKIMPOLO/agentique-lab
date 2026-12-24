@@ -12,7 +12,7 @@
 2. **un harness d'agent vocal** qui sépare la conversation temps réel des tâches longues asynchrones ;
 3. **une boîte à outils RAG et outils de type MCP** avec citations, permissions et approbation humaine.
 
-Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM. La branche v0.3.0 ajoute aussi un adaptateur **Mistral Workflows** pour le workflow d'incident avec validation humaine, avec repli local explicite. Depuis la v0.4.0, l'état peut être **persisté** (PostgreSQL en Docker, SQLite en local) et l'API supporte une **authentification multi-utilisateur** avec rôles et organisations isolées — voir [Persistance et authentification](docs/modules/persistance-auth.md). La v0.5.0 ajoute la **montée en charge** : file de tâches Redis partagée entre workers, quotas par organisation, cache et RAG hybride (TF-IDF + embeddings) filtré par organisation — voir [Montée en charge](docs/modules/montee-en-charge.md). Sans configuration, le mode mémoire et sans mot de passe de la démonstration reste le comportement par défaut.
+Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM. La branche v0.3.0 ajoute aussi un adaptateur **Mistral Workflows** pour le workflow d'incident avec validation humaine, avec repli local explicite. Depuis la v0.4.0, l'état peut être **persisté** (PostgreSQL en Docker, SQLite en local) et l'API supporte une **authentification multi-utilisateur** avec rôles et organisations isolées — voir [Persistance et authentification](docs/modules/persistance-auth.md). La v0.5.0 ajoute la **montée en charge** : file de tâches Redis partagée entre workers, quotas par organisation, cache et RAG hybride (TF-IDF + embeddings) filtré par organisation — voir [Montée en charge](docs/modules/montee-en-charge.md). La v0.6.0 ajoute la **voix serveur** (ports ASR/TTS), le **serveur MCP officiel** et un **harnais d'évaluation qualité** — voir [Voix serveur](docs/modules/voix-serveur.md), [Serveur MCP officiel](docs/modules/serveur-mcp.md) et [Évaluation qualité](docs/modules/evaluation.md). Sans configuration, le mode mémoire et sans mot de passe de la démonstration reste le comportement par défaut.
 
 > Ce prototype décrit et implémente une architecture générale et pédagogique. Il ne reproduit pas l'implémentation interne de Muse, Meta ou d'un autre produit propriétaire.
 
@@ -90,7 +90,7 @@ Le principe directeur est simple : **le modèle propose, le harness contrôle, l
 - Refus explicite d'un outil sensible sans approbation.
 - Traces d'invocation dans l'audit et les événements.
 
-> Le registre est **inspiré de MCP** et prépare le contrat métier. Il n'implémente pas encore le transport JSON-RPC ni la négociation de capacités du protocole MCP officiel. La voie d'évolution est documentée dans [docs/modules/outils-mcp.md](docs/modules/outils-mcp.md).
+> Le registre est **inspiré de MCP** et porte le contrat métier. Depuis la v0.6.0, un **serveur MCP officiel** séparé (SDK `mcp`, dossier `mcp-server/`) l'expose aux clients externes via l'API REST — voir [docs/modules/serveur-mcp.md](docs/modules/serveur-mcp.md).
 
 ### Observabilité complète
 
@@ -729,8 +729,8 @@ L'authentification multi-utilisateur et la persistance existent depuis la v0.4.0
 - Sans configuration, l'état reste en mémoire (sessions, tâches, incidents, documents, audit) et disparaît au redémarrage ; la persistance PostgreSQL/SQLite est optionnelle.
 - La file de tâches est distribuée via Redis (v0.5.0), mais une tâche interrompue par la mort de son processus n'est pas reprise automatiquement.
 - RAG hybride local : l'embedding par défaut (hachage) reste lexical ; les adaptateurs vectoriels externes (pgvector, Qdrant) sont documentés, non livrés.
-- Voix navigateur dépendante de Web Speech API ; pas de WebRTC, ASR/TTS serveur ni diarisation.
-- Registre d'outils inspiré MCP, pas encore serveur MCP officiel.
+- Voix navigateur dépendante de Web Speech API ; voix serveur disponible derrière les ports ASR/TTS (v0.6.0, adaptateurs stub étiqueté ou commande externe), mais pas de WebRTC ni de diarisation.
+- Le serveur MCP officiel (v0.6.0) expose les outils en lecture, la soumission de tâches et l'approbation gardée ; ressources et prompts MCP non exposés.
 - Diagnostic d'incident fondé sur des signatures connues ; Mistral enrichit mais ne remplace pas l'investigation.
 - Authentification, rôles et quotas par organisation présents ; pas de facturation ni de récupération de mot de passe.
 - L'approbation d'un correctif change son état ; elle n'applique aucun changement externe.
@@ -776,7 +776,7 @@ Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une
 - **v0.3.1** — validation Mistral Workflows réelle (déploiement et exécution vérifiés), publiée ;
 - **v0.4.0** — persistance PostgreSQL/SQLite, Redis, authentification multi-utilisateur, rôles et isolation par organisation, publiée ;
 - **v0.5.0** — montée en charge : file de tâches Redis à réservation et workers horizontaux, quotas et backpressure par organisation, cache RAG et outils, RAG hybride embeddings + vector store filtré par organisation, publiée ;
-- **v0.6.0** — durcissement et déploiement, prévue ;
+- **v0.6.0** — voix serveur, MCP officiel et qualité : ports ASR/TTS serveur (adaptateurs stub étiqueté, commande externe, désactivé), WebSocket vocale authentifiée par JWT, serveur MCP officiel séparé (SDK `mcp`) avec approbation gardée, harnais d'évaluation qualité reproductible, scans de sécurité en CI (pip-audit, npm audit, bandit, gitleaks), publiée ;
 - **v0.7.0** — templates et générateur de projet à briques optionnelles, prévue ;
 - **v1.0.0** — production stable, prévue.
 
@@ -810,6 +810,9 @@ Lisez [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUC
 - [Mistral Workflows](docs/modules/mistral-workflows.md)
 - [Persistance et authentification](docs/modules/persistance-auth.md)
 - [Montée en charge](docs/modules/montee-en-charge.md)
+- [Voix serveur (ASR/TTS)](docs/modules/voix-serveur.md)
+- [Serveur MCP officiel](docs/modules/serveur-mcp.md)
+- [Évaluation qualité](docs/modules/evaluation.md)
 - [Observabilité Grafana/Prometheus/Loki/Tempo](docs/modules/observabilite.md)
 - [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](docs/modules/orchestrateurs.md)
 - [CI/CD](docs/modules/ci-cd.md)

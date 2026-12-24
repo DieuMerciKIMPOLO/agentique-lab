@@ -27,13 +27,16 @@ flowchart TD
 
 ## Limite importante
 
-Ce module est une **interface inspirée de MCP**, pas un serveur MCP officiel complet. Il ne gère pas encore :
-
-- le transport JSON-RPC MCP ;
-- l'initialisation et la négociation de capacités ;
-- les ressources et prompts MCP ;
-- l'authentification d'un client MCP externe.
+Ce module est le **registre interne** : une interface inspirée de MCP,
+qui ne parle pas elle-même le protocole MCP. Depuis la v0.6.0,
+l'exposition officielle est assurée par le serveur MCP séparé
+(`mcp-server/`, SDK officiel) qui consomme l'API REST et ce registre —
+voir [Serveur MCP officiel](serveur-mcp.md). Le registre reste la
+source du contrat métier : permissions et approbations y sont
+appliquées côté serveur, quel que soit le canal d'invocation.
 
 ## Voie d'évolution
 
-Conserver `ToolDefinition` comme contrat métier, puis ajouter un adaptateur fondé sur le SDK MCP officiel qui traduit découverte et invocation MCP vers le registre existant. Les permissions et approbations doivent rester appliquées côté serveur.
+Conserver `ToolDefinition` comme contrat métier. Les ressources et
+prompts MCP, ainsi qu'une découverte enrichie, pourront être ajoutés
+au serveur officiel sans toucher au registre.
