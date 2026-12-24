@@ -25,6 +25,16 @@ class Settings:
     otel_enabled: bool = False
     otel_exporter: str = "console"
     otel_endpoint: str | None = None
+    # Persistance et authentification (v0.4.0). Sans DATABASE_URL, le mode
+    # mémoire historique reste actif (démarrage local et tests simples).
+    database_url: str | None = None
+    redis_url: str | None = None
+    auth_required: bool = False
+    jwt_secret: str = "secret-de-dev-fictif-a-changer"  # fictif : à remplacer en production
+    jwt_expire_minutes: int = 720
+    bootstrap_admin_email: str | None = None
+    bootstrap_admin_password: str | None = None
+    bootstrap_organization: str = "Organisation par défaut"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -50,6 +60,14 @@ class Settings:
             otel_enabled=os.getenv("OTEL_ENABLED", "false").strip().lower() in {"1", "true", "yes"},
             otel_exporter=os.getenv("OTEL_EXPORTER", "console").strip().lower(),
             otel_endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT") or None,
+            database_url=os.getenv("DATABASE_URL") or None,
+            redis_url=os.getenv("REDIS_URL") or None,
+            auth_required=os.getenv("AUTH_REQUIRED", "false").strip().lower() in {"1", "true", "yes"},
+            jwt_secret=os.getenv("JWT_SECRET", "secret-de-dev-fictif-a-changer"),
+            jwt_expire_minutes=max(5, int(os.getenv("JWT_EXPIRE_MINUTES", "720"))),
+            bootstrap_admin_email=os.getenv("BOOTSTRAP_ADMIN_EMAIL") or None,
+            bootstrap_admin_password=os.getenv("BOOTSTRAP_ADMIN_PASSWORD") or None,
+            bootstrap_organization=os.getenv("BOOTSTRAP_ORGANIZATION", "Organisation par défaut"),
         )
 
     @property

@@ -1,5 +1,33 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
+const TOKEN_KEY = 'agentique-lab-token';
+const USER_KEY = 'agentique-lab-user';
+
+export function getToken() {
+  try { return window.localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+
+export function setToken(token, user) {
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    if (user) window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch { /* stockage indisponible : session mémoire uniquement */ }
+}
+
+export function getStoredUser() {
+  try {
+    const raw = window.localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+export function clearToken() {
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(USER_KEY);
+  } catch { /* ignore */ }
+}
+
 export function websocketUrl(sessionId) {
   const url = new URL(API_URL);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -8,9 +36,14 @@ export function websocketUrl(sessionId) {
 }
 
 async function request(path, options = {}) {
+  const token = getToken();
   const response = await fetch(`${API_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -23,6 +56,10 @@ const post = (path, body) => request(path, { method: 'POST', body: JSON.stringif
 
 export const api = {
   health: () => request('/api/health'),
+  authConfig: () => request('/api/auth/config'),
+  login: (body) => post('/api/auth/login', body),
+  register: (body) => post('/api/auth/register', body),
+  me: () => request('/api/auth/me'),
   observability: () => request('/api/observability'),
   createSession: () => post('/api/sessions', { title: 'Session agentique-lab' }),
   tasks: (sessionId) => request(`/api/tasks?session_id=${encodeURIComponent(sessionId)}`),

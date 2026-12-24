@@ -8,7 +8,7 @@ from contextlib import nullcontext
 from typing import Any
 
 from .observability import Observability, bind_context, log_event
-from .store import Store, new_id, now_iso
+from .store import Store, new_id, now_iso, stamp
 
 ProgressCallback = Callable[[int, str], Awaitable[None]]
 Handler = Callable[[dict[str, Any], ProgressCallback], Awaitable[Any] | Any]
@@ -55,24 +55,27 @@ class Orchestrator:
     ) -> dict[str, Any]:
         if task_type not in self.handlers:
             raise ValueError(f"Type de tâche inconnu: {task_type}")
-        task: dict[str, Any] = {
-            "id": new_id("task"),
-            "type": task_type,
-            "session_id": session_id,
-            "correlation_id": new_id("corr"),
-            "status": "queued",
-            "progress": 0,
-            "message": "En file d'attente",
-            "payload": payload,
-            "result": None,
-            "error": None,
-            "attempts": 0,
-            "max_retries": max_retries,
-            "timeout_seconds": timeout_seconds,
-            "created_at": now_iso(),
-            "updated_at": now_iso(),
-        }
+        task: dict[str, Any] = stamp(
+            {
+                "id": new_id("task"),
+                "type": task_type,
+                "session_id": session_id,
+                "correlation_id": new_id("corr"),
+                "status": "queued",
+                "progress": 0,
+                "message": "En file d'attente",
+                "payload": payload,
+                "result": None,
+                "error": None,
+                "attempts": 0,
+                "max_retries": max_retries,
+                "timeout_seconds": timeout_seconds,
+                "created_at": now_iso(),
+                "updated_at": now_iso(),
+            }
+        )
         self.store.tasks[task["id"]] = task
+        self.store.sync_task(task)
         if self.observability:
             self.observability.metrics.inc("agentique_tasks_total", {"type": task_type, "status": "queued"})
         self.store.audit_log("task.created", {"task_id": task["id"], "type": task_type})
@@ -115,9 +118,11 @@ class Orchestrator:
             self._record_final(task, "cancelled", None)
             await self._publish(task, "task.cancelled")
         self.store.audit_log("task.cancel_requested", {"task_id": task_id})
+        self.store.sync_task(task)
         return task
 
     async def _publish(self, task: dict[str, Any], event_type: str) -> None:
+        self.store.sync_task(task)
         await self.store.publish(
             event_type,
             session_id=task.get("session_id"),

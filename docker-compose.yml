@@ -23,10 +23,56 @@ services:
       OTEL_ENABLED: ${OTEL_ENABLED:-true}
       OTEL_EXPORTER: ${OTEL_EXPORTER:-otlp}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://agentique:agentique-dev-fictif@postgres:5432/agentique}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
+      JWT_SECRET: <redacted>
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-720}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@agentique-lab.dev}
+      BOOTSTRAP_ADMIN_PASSWORD: <redacted>
+      BOOTSTRAP_ORGANIZATION: ${BOOTSTRAP_ORGANIZATION:-Organisation par défaut}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
-      - otel-collector
+      otel-collector:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agentique}
+      POSTGRES_USER: ${POSTGRES_USER:-agentique}
+      POSTGRES_PASSWORD: <redacted>
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agentique} -d ${POSTGRES_DB:-agentique}"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 5s
     restart: unless-stopped
 
   frontend:
@@ -167,6 +213,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  postgres-data:
+  redis-data:
   prometheus-data:
   loki-data:
   alloy-data:

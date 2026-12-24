@@ -48,3 +48,29 @@ describe('service API', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('session_id=session%20avec%20espace');
   });
 });
+
+describe('authentification du service API', () => {
+  it('ajoute l’en-tête Authorization quand un jeton est stocké', async () => {
+    const { setToken, clearToken } = await import('./api.js');
+    setToken('jeton-de-test', { email: 'a@example.com' });
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await api.tasks('session_1');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer jeton-de-test');
+    clearToken();
+  });
+
+  it('connecte un utilisateur via /api/auth/login', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ token: 't', user: { email: 'a@example.com' } }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(api.login({ email: 'a@example.com', password: 'x' })).resolves.toEqual({
+      token: 't',
+      user: { email: 'a@example.com' },
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8000/api/auth/login');
+  });
+});

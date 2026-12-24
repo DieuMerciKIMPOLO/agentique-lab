@@ -24,6 +24,7 @@ class IncidentService:
             analyzed = analyze_incident(title, logs)
         incident = {"id": new_id("incident"), "created_at": now_iso(), **analyzed}
         self.store.incidents[incident["id"]] = incident
+        self.store.sync_incident(incident)
         return incident
 
     async def enrich(self, incident: dict[str, Any], logs: str) -> dict[str, Any]:
@@ -58,4 +59,5 @@ class IncidentService:
         incident["approval_comment"] = comment
         incident["approved_at"] = now_iso() if approved else None
         self.store.audit_log("incident.approval", {"incident_id": incident_id, "approved": approved})
+        self.store.sync_incident(incident)
         return incident

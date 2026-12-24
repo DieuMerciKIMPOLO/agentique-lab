@@ -28,7 +28,11 @@ Sorties : JSON structuré, événements temps réel, diagnostics, citations, ré
 | `app/api/` | routes par domaine |
 | `app/services/` | logique métier incidents, RAG, voix |
 | `app/orchestrator.py` | file, workers, retries, timeouts, annulation |
-| `app/store.py` | état mémoire, événements, audit |
+| `app/store.py` | état mémoire + persistance optionnelle, événements, audit |
+| `app/db.py` / `app/repository.py` | schéma SQLAlchemy et accès persistant (PostgreSQL/SQLite) |
+| `app/migrations.py` | migrations de schéma versionnées |
+| `app/auth.py` | comptes, PBKDF2, JWT, rôles et tenants |
+| `app/cache.py` | cache et verrous Redis ou mémoire |
 | `app/llm.py` | adaptateurs local et Mistral |
 | `app/workflows.py` | port workflows, adaptateurs local et Mistral Workflows |
 | `app/services/incident_workflow_service.py` | cas d'usage incident, approbation, repli, idempotence |

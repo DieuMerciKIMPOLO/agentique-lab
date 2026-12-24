@@ -17,6 +17,7 @@ Un ADR — *Architecture Decision Record* — consigne en quelques paragraphes u
 | [ADR-0002](0002-observabilite-grafana-prometheus-loki-tempo.md) | Observabilité Grafana, Prometheus, Loki et Tempo par défaut dans Docker | Accepté | v0.2.0 |
 | [ADR-0003](0003-versionnement-branches-release.md) | Versionnement par branches `release/vX.Y.Z`, tags et releases GitHub | Accepté | v0.1.0 et suivantes |
 | [ADR-0004](0004-mistral-workflows-v0-3-0.md) | Intégrer Mistral Workflows en v0.3.0 derrière une interface d'orchestration | Accepté | v0.3.0 |
+| [ADR-0005](0005-persistance-authentification.md) | Persistance SQLAlchemy, migrations maison et authentification JWT | Accepté | v0.4.0 |
 
 ## Modèle
 
