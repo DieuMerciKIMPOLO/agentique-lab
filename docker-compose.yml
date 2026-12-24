@@ -23,7 +23,11 @@ services:
       OTEL_ENABLED: ${OTEL_ENABLED:-true}
       OTEL_EXPORTER: ${OTEL_EXPORTER:-otlp}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318/v1/traces}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://agentique:agentique-dev-fictif@postgres:5432/agentique}
+      # Source unique de vérité des identifiants PostgreSQL : l'URL est
+      # construite à partir des mêmes variables POSTGRES_* que le service
+      # postgres ci-dessous. Un DATABASE_URL explicite (hors Compose)
+      # reste prioritaire s'il est fourni dans l'environnement.
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-agentique}:${POSTGRES_PASSWORD:-agentique-dev-fictif}@postgres:5432/${POSTGRES_DB:-agentique}}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
       JWT_SECRET: <redacted>
@@ -53,7 +57,11 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agentique} -d ${POSTGRES_DB:-agentique}"]
+      # Sain = le serveur accepte une connexion TCP authentifiée avec les
+      # identifiants du service (pg_isready seul passe dès la phase
+      # d'initialisation, avant que l'authentification soit effective).
+      # $$ échappe l'interpolation Compose : évaluation dans le conteneur.
+      test: ["CMD-SHELL", "PGPASSWORD=$$POSTGRES_PASSWORD psql -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB -tAc 'SELECT 1' >/dev/null 2>&1"]
       interval: 5s
       timeout: 3s
       retries: 24

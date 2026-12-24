@@ -35,6 +35,10 @@ Branche : `release/v0.4.0`. Persistance et authentification multi-utilisateur.
 - Nouveaux tests : hachage et JWT, rôles, isolation entre organisations, migrations idempotentes, protection des endpoints (401/403), reprise complète après redémarrage sur la même base.
 - Suite complète relancée : backend, frontend, lint, types et build (voir la release GitHub pour les chiffres).
 
+### Corrigé
+
+- Échec du smoke test Docker en CI : le backend bouclait sur `password authentication failed` contre PostgreSQL. Le `DATABASE_URL` du backend est désormais construit dans Docker Compose à partir des mêmes variables `POSTGRES_*` que le service `postgres` (source unique de vérité des identifiants), le healthcheck PostgreSQL vérifie une connexion TCP authentifiée (et plus seulement `pg_isready`, qui répond dès la phase d'initialisation), et le backend réessaie la connexion initiale en cas d'échec transitoire au démarrage (les refus d'authentification restent fatals immédiatement).
+
 ### Limites connues
 
 - WebSocket vocal sans jeton pour l'instant ; propagation du tenant dans les workers et filtrage RAG par organisation au niveau des fragments prévus ensuite (v0.5.0/v0.6.0).

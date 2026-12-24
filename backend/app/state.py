@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import logging
+import time
 from dataclasses import dataclass, field
+
+from sqlalchemy.exc import OperationalError
 
 from .auth import AuthService
 from .cache import MemoryCache, RedisCache, build_cache
@@ -42,11 +46,52 @@ class Container:
     cache: MemoryCache | RedisCache = field(default_factory=MemoryCache)
 
 
+logger = logging.getLogger(__name__)
+
+
+def _is_connection_failure(exc: OperationalError) -> bool:
+    """Vrai si l'erreur est un échec de connexion transitoire.
+
+    Les refus d'authentification PostgreSQL sont définitifs : inutile de
+    réessayer. À la connexion, psycopg les remonte sans SQLSTATE exploitable,
+    d'où la détection sur le message serveur (en plus du SQLSTATE classe 28
+    pour les erreurs survenant après connexion). Les autres échecs (serveur
+    injoignable, connexion refusée pendant l'initialisation du conteneur
+    PostgreSQL…) peuvent être transitoires.
+    """
+    if "password authentication failed" in str(exc):
+        return False
+    orig = getattr(exc, "orig", None)
+    pgcode = getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None)
+    if pgcode is not None:
+        return not pgcode.startswith("28")
+    return True
+
+
+def _build_repository(database_url: str, attempts: int = 30, delay_seconds: float = 2.0) -> Repository:
+    """Crée le repository en réessayant les échecs de connexion transitoires."""
+    engine = build_engine(database_url)
+    for attempt in range(1, attempts + 1):
+        try:
+            return Repository(engine)
+        except OperationalError as exc:
+            if attempt == attempts or not _is_connection_failure(exc):
+                raise
+            logger.warning(
+                "Base de données injoignable (tentative %d/%d), nouvel essai dans %.0fs",
+                attempt,
+                attempts,
+                delay_seconds,
+            )
+            time.sleep(delay_seconds)
+    raise RuntimeError("Création du repository impossible")  # pragma: no cover
+
+
 def build_container(settings: Settings | None = None) -> Container:
     settings = settings or Settings.from_env()
     repository: Repository | None = None
     if settings.database_url:
-        repository = Repository(build_engine(settings.database_url))
+        repository = _build_repository(settings.database_url)
     store = Store(repository)
     rag_index = RagIndex(seed=True)
     if repository is not None:
