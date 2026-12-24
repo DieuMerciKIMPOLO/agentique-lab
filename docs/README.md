@@ -6,7 +6,12 @@
 - [RAG](modules/rag.md)
 - [Outils de type MCP](modules/outils-mcp.md)
 - [LLM et Mistral](modules/llm-mistral.md)
+- [Mistral Workflows](modules/mistral-workflows.md)
 - [Observabilité](modules/observabilite.md)
+- [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](modules/orchestrateurs.md)
 - [CI/CD](modules/ci-cd.md)
+- [Processus de release, milestones et protection de branche](processus-release.md)
+- [Décisions d'architecture (ADR)](adr/README.md)
+- [Changelog](../CHANGELOG.md)
 
 Le README racine est le point d'entrée. Ces documents détaillent les mécanismes et les voies d'évolution sans dupliquer tout le guide de démarrage.

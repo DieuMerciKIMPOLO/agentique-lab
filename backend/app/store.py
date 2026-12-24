@@ -26,6 +26,7 @@ class Store:
         self.sessions: dict[str, dict[str, Any]] = {}
         self.tasks: dict[str, dict[str, Any]] = {}
         self.incidents: dict[str, dict[str, Any]] = {}
+        self.workflow_executions: dict[str, dict[str, Any]] = {}
         self.events: list[dict[str, Any]] = []
         self.audit: list[dict[str, Any]] = []
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = defaultdict(set)

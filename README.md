@@ -12,7 +12,7 @@
 2. **un harness d'agent vocal** qui sépare la conversation temps réel des tâches longues asynchrones ;
 3. **une boîte à outils RAG et outils de type MCP** avec citations, permissions et approbation humaine.
 
-Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM pour enrichir un diagnostic, répondre dans le harness vocal ou synthétiser une réponse RAG sourcée.
+Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM. La branche v0.3.0 ajoute aussi un adaptateur **Mistral Workflows** pour le workflow d'incident avec validation humaine, avec repli local explicite.
 
 > Ce prototype décrit et implémente une architecture générale et pédagogique. Il ne reproduit pas l'implémentation interne de Muse, Meta ou d'un autre produit propriétaire.
 
@@ -27,6 +27,7 @@ Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Un
 - [Démarrage rapide avec Docker Compose](#démarrage-rapide-avec-docker-compose)
 - [Démarrage local sans Docker](#démarrage-local-sans-docker)
 - [Configurer Mistral AI](#configurer-mistral-ai)
+- [Mistral Workflows v0.3.0](#mistral-workflows-v030)
 - [Observabilité avec Grafana](#observabilité-avec-grafana)
 - [Variables d'environnement](#variables-denvironnement)
 - [Exemples d'utilisation](#exemples-dutilisation)
@@ -98,6 +99,17 @@ Le principe directeur est simple : **le modèle propose, le harness contrôle, l
 - **Loki + Alloy** collectent les logs JSON du backend.
 - **Tempo + OpenTelemetry Collector** reçoivent les traces HTTP, tâches, outils, LLM, incidents et RAG.
 - Panneau React « Santé du harness » pour la vue immédiate, `/metrics` pour Prometheus et `/api/observability` pour le JSON.
+
+### Mistral Workflows (v0.3.0 en préparation)
+
+- Port `WorkflowProvider` séparé du domaine incident.
+- Adaptateur local par défaut, sans réseau ni clé.
+- Adaptateur HTTP Mistral Workflows injectable et testé par mocks : démarrage, statut, signal d'approbation et annulation.
+- `execution_id` déterministe via `idempotency_key`, corrélation propagée, logs bruts non envoyés au fournisseur distant.
+- Squelette worker `incident-analysis` dans `examples/mistral-workflows/`.
+- Test API Mistral de base déjà vérifié dans l'environnement Muse ; exécution Workflows réelle et dashboard Mistral encore à vérifier avant publication v0.3.0.
+
+Guide complet : [docs/modules/mistral-workflows.md](docs/modules/mistral-workflows.md).
 
 ### Interface React
 
@@ -429,6 +441,27 @@ curl -X POST http://localhost:8000/api/rag/answer \
 
 Vérifiez `provider`, `model`, `fallback_used` et les citations. Les tests automatisés utilisent un transport HTTP simulé : ils ne font aucun appel réseau réel et ne demandent aucune clé.
 
+## Mistral Workflows v0.3.0
+
+Le workflow d'incident peut être démarré via l'adaptateur local ou via Mistral Workflows :
+
+```bash
+curl -X POST http://localhost:8000/api/workflows/incidents \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"PySpark OOM","logs":"java.lang.OutOfMemoryError: Java heap space","idempotency_key":"incident-001"}'
+```
+
+Activation distante, après enregistrement du worker `incident-analysis` côté Mistral :
+
+```dotenv
+WORKFLOW_PROVIDER=mistral
+MISTRAL_API_KEY=<secret backend uniquement>
+MISTRAL_WORKFLOW_NAME=incident-analysis
+MISTRAL_WORKFLOW_APPROVAL_SIGNAL=human_approval
+```
+
+Sans clé ou en cas d'erreur au démarrage, le backend utilise le repli local et l'indique explicitement. L'approbation humaine ne déclenche aucune action externe. Détails, mapping API et validation dashboard restante : [docs/modules/mistral-workflows.md](docs/modules/mistral-workflows.md).
+
 ## Observabilité avec Grafana
 
 L’outil de visualisation principal est **Grafana** : <http://localhost:3000>.
@@ -454,6 +487,11 @@ Guide complet : [docs/modules/observabilite.md](docs/modules/observabilite.md).
 | `MISTRAL_MODEL` | `mistral-small-latest` | Modèle Mistral à appeler |
 | `MISTRAL_BASE_URL` | `https://api.mistral.ai/v1` | Base URL de l'API compatible chat completions |
 | `MISTRAL_TIMEOUT_SECONDS` | `20` | Timeout HTTP Mistral |
+| `WORKFLOW_PROVIDER` | `local` | `local` ou `mistral` |
+| `MISTRAL_WORKFLOW_NAME` | `incident-analysis` | Nom du workflow distant enregistré |
+| `MISTRAL_WORKFLOW_DEPLOYMENT_NAME` | vide | Déploiement Mistral Workflows optionnel |
+| `MISTRAL_WORKFLOW_APPROVAL_SIGNAL` | `human_approval` | Signal de validation humaine |
+| `MISTRAL_WORKFLOW_TIMEOUT_SECONDS` | `30` | Timeout HTTP Workflows |
 | `VITE_API_URL` | `http://localhost:8000` | URL publique du backend pour le frontend |
 | `LOG_LEVEL` / `LOG_FORMAT` | `INFO` / `json` | Logs backend structurés |
 | `INSTALL_OBSERVABILITY` | `true` en Compose | Installe les dépendances OpenTelemetry dans l’image backend |
@@ -721,6 +759,16 @@ Ces limites sont volontaires pour garder un prototype lisible. Chaque module doc
 - Authentification, rôles, limites par utilisateur et chiffrement au repos.
 - Déploiement de démonstration reproductible avec environnements de préproduction.
 
+## Versions
+
+Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une release GitHub :
+
+- **v0.1.0** — prototype agentique initial, publiée ;
+- **v0.2.0** — observabilité complète Grafana/Prometheus/Loki/Tempo, publiée ;
+- **v0.3.0** — intégration Mistral Workflows en préparation sur `release/v0.3.0` ; publication après exécution réelle et vérification dashboard Mistral.
+
+Historique détaillé dans le [CHANGELOG](CHANGELOG.md), processus dans [docs/processus-release.md](docs/processus-release.md) et décisions structurantes dans les [ADR](docs/adr/README.md).
+
 ## Contribution
 
 Les contributions sont bienvenues, en particulier :
@@ -744,8 +792,13 @@ Lisez [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUC
 - [RAG](docs/modules/rag.md)
 - [Outils de type MCP](docs/modules/outils-mcp.md)
 - [LLM et Mistral](docs/modules/llm-mistral.md)
+- [Mistral Workflows](docs/modules/mistral-workflows.md)
 - [Observabilité Grafana/Prometheus/Loki/Tempo](docs/modules/observabilite.md)
+- [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](docs/modules/orchestrateurs.md)
 - [CI/CD](docs/modules/ci-cd.md)
+- [Processus de release, milestones et protection de branche](docs/processus-release.md)
+- [Décisions d'architecture (ADR)](docs/adr/README.md)
+- [Changelog](CHANGELOG.md)
 - [Exemples](examples/README.md)
 
 ## Licence
