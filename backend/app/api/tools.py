@@ -6,13 +6,13 @@ from fastapi import APIRouter, HTTPException
 
 from ..models import ToolInvoke
 from ..tools import ApprovalRequired
-from .dependencies import ContainerDep
+from .dependencies import ContainerDep, CurrentUser
 
 router = APIRouter(prefix="/api/tools", tags=["outils"])
 
 
 @router.get("")
-async def list_tools(container: ContainerDep) -> list[dict[str, Any]]:
+async def list_tools(container: ContainerDep, user: CurrentUser) -> list[dict[str, Any]]:
     return container.tools.list_tools()
 
 
@@ -21,6 +21,7 @@ async def invoke_tool(
     tool_name: str,
     payload: ToolInvoke,
     container: ContainerDep,
+    user: CurrentUser,
 ) -> dict[str, Any]:
     try:
         result = await container.tools.invoke(tool_name, payload.arguments, approved=payload.approved)

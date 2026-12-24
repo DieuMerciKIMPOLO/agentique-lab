@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import documents, incidents, system, tasks, tools, websocket, workflows
+from .api import auth, documents, incidents, system, tasks, tools, websocket, workflows
 from .config import Settings
 from .middleware import ObservabilityMiddleware
 from .state import build_container
@@ -22,7 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="agentique-lab API",
-        version="0.3.0",
+        version="0.4.0",
         description=("Prototype open source : incidents data, harness vocal asynchrone, RAG et outils de type MCP."),
         lifespan=lifespan,
     )
@@ -36,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     for router in (
+        auth.router,
         system.router,
         tasks.router,
         incidents.router,

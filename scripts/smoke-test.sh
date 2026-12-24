@@ -42,13 +42,65 @@ wait_for_url() {
   echo "${name} disponible: ${url}"
 }
 
+# Garde-fou identifiants : le mot de passe résolu pour le service postgres
+# et celui du DATABASE_URL du backend doivent être identiques, sinon le
+# backend boucle sur « password authentication failed » jusqu'au timeout.
+# Vérification dès la résolution Compose, par empreintes SHA-256 (jamais de
+# mot de passe en clair dans les logs). Une divergence prouvée est fatale ;
+# une impossibilité d'analyse ne bloque pas le smoke test.
+check_credentials_alignment() {
+  local config_json
+  config_json="$(docker compose config --format json 2>/dev/null)" || {
+    echo "Avertissement : résolution Compose illisible, garde-fou identifiants ignoré."
+    return 0
+  }
+  printf '%s' "$config_json" | python3 -c '
+import hashlib, json, re, sys
+try:
+    cfg = json.load(sys.stdin)
+except Exception:
+    print("Avertissement : configuration Compose non analysable, garde-fou ignoré.")
+    raise SystemExit(0)
+def env_of(svc):
+    env = cfg.get("services", {}).get(svc, {}).get("environment", {})
+    if isinstance(env, list):
+        return dict(e.split("=", 1) for e in env if "=" in e)
+    return env
+pg = env_of("postgres").get("POSTGRES_PASSWORD", "")
+url = env_of("backend").get("DATABASE_URL", "")
+m = re.match(r"^[a-z0-9+]+://[^:]+:([^@]*)@", url)
+url_pw = m.group(1) if m else ""
+def fp(v):
+    return hashlib.sha256(v.encode()).hexdigest()[:12] if v else "(vide)"
+print(f"Empreinte identifiant PostgreSQL (service postgres) : {fp(pg)}")
+print(f"Empreinte identifiant PostgreSQL (DATABASE_URL backend) : {fp(url_pw)}")
+if not pg or not url_pw:
+    print("Avertissement : identifiant absent de la configuration résolue, garde-fou ignoré.")
+    raise SystemExit(0)
+if pg != url_pw:
+    print("ERREUR : les identifiants PostgreSQL divergent entre le service postgres et le DATABASE_URL du backend.")
+    raise SystemExit(1)
+print("Identifiants PostgreSQL alignés entre postgres et backend.")
+' || {
+    echo "Smoke test interrompu : divergence des identifiants PostgreSQL détectée avant démarrage." >&2
+    exit 1
+  }
+}
+
 echo "Validation Docker Compose"
 docker compose config --quiet
+check_credentials_alignment
 
 echo "Build et démarrage de la stack complète"
 docker compose up --build --detach
 
-wait_for_url "API health" "${API_URL}/api/health"
+if ! wait_for_url "API health" "${API_URL}/api/health"; then
+  echo "::group::Diagnostic backend (échec de l'attente de l'API)"
+  docker compose ps || true
+  docker compose logs --no-color --tail=120 backend postgres redis || true
+  echo "::endgroup::"
+  exit 1
+fi
 curl --fail --silent --show-error "${API_URL}/api/health" | grep -q '"status":"ok"'
 curl --fail --silent --show-error "${API_URL}/metrics" | grep -q 'agentique_http_requests_total'
 curl --fail --silent --show-error "${API_URL}/api/observability" | grep -q '"tracing"'

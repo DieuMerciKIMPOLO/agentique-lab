@@ -15,6 +15,49 @@ Voir le [processus de release](docs/processus-release.md) et les [décisions d'a
 
 ## [Non publié]
 
+## [0.4.0] — 2026-12-24
+
+Branche : `release/v0.4.0`. Persistance et authentification multi-utilisateur.
+
+### Ajouté
+
+- Persistance PostgreSQL (Docker) / SQLite (local et tests) via SQLAlchemy : sessions, tâches, événements, audit, incidents et documents RAG survivent à un redémarrage ; mode mémoire conservé sans `DATABASE_URL`.
+- Migrations de schéma versionnées (`0001_initial`) consignées dans `schema_migrations`.
+- Redis optionnel pour le cache et les verrous, avec repli mémoire automatique ; services `postgres` et `redis` ajoutés à Docker Compose (stack complète par défaut conservée).
+- Authentification : inscription créant une organisation et son admin, connexion JWT HS256, mots de passe PBKDF2-HMAC-SHA256 salés, rôles `admin`/`user`, création d'utilisateurs par un admin, compte d'amorçage `BOOTSTRAP_ADMIN_*`.
+- Isolation multi-tenant : lectures filtrées par organisation, identifiants étrangers en 404.
+- API `/api/auth/*` (config, register, login, me, users) ; `AUTH_REQUIRED` activé par défaut dans Docker Compose, désactivé en local pour préserver la démonstration.
+- Frontend : écran de connexion / création d'organisation, jeton transmis en `Authorization: Bearer`, affichage de l'utilisateur et déconnexion.
+- Documentation : module « Persistance et authentification » et ADR-0005.
+
+### Validation
+
+- Nouveaux tests : hachage et JWT, rôles, isolation entre organisations, migrations idempotentes, protection des endpoints (401/403), reprise complète après redémarrage sur la même base.
+- Suite complète relancée : backend, frontend, lint, types et build (voir la release GitHub pour les chiffres).
+
+### Corrigé
+
+- Échec du smoke test Docker en CI : le backend bouclait sur `password authentication failed` contre PostgreSQL. Le `DATABASE_URL` du backend est désormais construit dans Docker Compose à partir des mêmes variables `POSTGRES_*` que le service `postgres` (source unique de vérité des identifiants), le healthcheck PostgreSQL vérifie une connexion TCP authentifiée (et plus seulement `pg_isready`, qui répond dès la phase d'initialisation), et le backend réessaie la connexion initiale en cas d'échec transitoire au démarrage (les refus d'authentification restent fatals immédiatement).
+- Cause racine de la persistance de l'échec CI après ce premier correctif : les lignes `JWT_SECRET`, `BOOTSTRAP_ADMIN_PASSWORD` et `POSTGRES_PASSWORD` de `docker-compose.yml` (et les lignes correspondantes de `.env.example`) contenaient le marqueur littéral `<redacted>` à la place des expressions d'interpolation `${...:-...}` — le conteneur PostgreSQL utilisait donc ce marqueur comme mot de passe, différent de celui du `DATABASE_URL` construit pour le backend. Valeurs par défaut fictives restaurées depuis les sources documentées du dépôt (README, `backend/app/config.py`, expression déjà présente dans le `DATABASE_URL` Compose). Garde-fou ajouté au smoke test : les empreintes SHA-256 des identifiants PostgreSQL résolus (service `postgres` et `DATABASE_URL` du backend) sont comparées dès `docker compose config`, avec échec immédiat et explicite en cas de divergence au lieu d'un timeout de 240 s.
+
+### Limites connues
+
+- WebSocket vocal sans jeton pour l'instant ; propagation du tenant dans les workers et filtrage RAG par organisation au niveau des fragments prévus ensuite (v0.5.0/v0.6.0).
+- Pas de récupération de mot de passe ni de vérification d'e-mail.
+
+## [0.3.1] — 2026-12-24
+
+Branche : `release/v0.3.1`. Pull request #16 fusionnée dans `main` après CI verte ; release GitHub publiée.
+
+### Ajouté
+
+- Worker `incident-analysis` déployable en managed deployment Mistral (Dockerfile, entrypoint, workflows) dans `examples/mistral-workflows/`.
+- Validation réelle : déploiement `agentique-lab-incident-analysis` actif, exécution de test terminée en `COMPLETED` avec le signal `human_approval` accepté et aucune action externe appliquée.
+
+### Corrigé
+
+- Bug de tracing du SDK Mistral : `custom_tracing_attributes` retiré de l'exécution ; la corrélation passe par `call_context` et `X-Correlation-ID`.
+
 ## [0.3.0] — 2026-12-24
 
 Branche : `release/v0.3.0`. Pull request #15 fusionnée dans `main` après CI verte ; release GitHub publiée. Limite consignée : l'exécution Mistral Workflows réelle et la vérification dans le dashboard Mistral restent à faire séparément.

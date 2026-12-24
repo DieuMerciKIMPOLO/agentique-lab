@@ -12,7 +12,7 @@
 2. **un harness d'agent vocal** qui sépare la conversation temps réel des tâches longues asynchrones ;
 3. **une boîte à outils RAG et outils de type MCP** avec citations, permissions et approbation humaine.
 
-Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM. La branche v0.3.0 ajoute aussi un adaptateur **Mistral Workflows** pour le workflow d'incident avec validation humaine, avec repli local explicite.
+Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM. La branche v0.3.0 ajoute aussi un adaptateur **Mistral Workflows** pour le workflow d'incident avec validation humaine, avec repli local explicite. Depuis la v0.4.0, l'état peut être **persisté** (PostgreSQL en Docker, SQLite en local) et l'API supporte une **authentification multi-utilisateur** avec rôles et organisations isolées — voir [Persistance et authentification](docs/modules/persistance-auth.md). Sans configuration, le mode mémoire et sans mot de passe de la démonstration reste le comportement par défaut.
 
 > Ce prototype décrit et implémente une architecture générale et pédagogique. Il ne reproduit pas l'implémentation interne de Muse, Meta ou d'un autre produit propriétaire.
 
@@ -327,9 +327,16 @@ Ouvrez ensuite :
 - Prometheus : <http://localhost:9090>
 
 `docker compose up --build` démarre par défaut backend, frontend, Grafana,
-Prometheus, Loki, Alloy, Tempo et OpenTelemetry Collector. Prévoyez environ
-4 Go de RAM libre. Détails, ports, requêtes et désactivation propre :
+Prometheus, Loki, Alloy, Tempo et OpenTelemetry Collector, plus **PostgreSQL**
+et **Redis** depuis la v0.4.0. Prévoyez environ 4 Go de RAM libre. Détails,
+ports, requêtes et désactivation propre :
 [docs/modules/observabilite.md](docs/modules/observabilite.md).
+
+Dans Docker, l'authentification est **activée par défaut** : connectez-vous
+avec le compte d'amorçage de développement `admin@agentique-lab.dev` /
+`admin-dev-fictif` (valeurs fictives, à remplacer via `BOOTSTRAP_ADMIN_EMAIL`
+et `BOOTSTRAP_ADMIN_PASSWORD`), ou créez votre organisation depuis l'écran
+de connexion. Détails : [docs/modules/persistance-auth.md](docs/modules/persistance-auth.md).
 
 Arrêt :
 
@@ -765,8 +772,9 @@ Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une
 
 - **v0.1.0** — prototype agentique initial, publiée ;
 - **v0.2.0** — observabilité complète Grafana/Prometheus/Loki/Tempo, publiée ;
-- **v0.3.0** — intégration Mistral Workflows, publiée ; exécution réelle et dashboard Mistral restent à vérifier séparément ;
-- **v0.4.0** — persistance et authentification, prévue ;
+- **v0.3.0** — intégration Mistral Workflows, publiée ;
+- **v0.3.1** — validation Mistral Workflows réelle (déploiement et exécution vérifiés), publiée ;
+- **v0.4.0** — persistance PostgreSQL/SQLite, Redis, authentification multi-utilisateur, rôles et isolation par organisation, publiée ;
 - **v0.5.0** — RAG avancé et MCP officiel, prévue ;
 - **v0.6.0** — durcissement et déploiement, prévue ;
 - **v0.7.0** — templates et générateur de projet à briques optionnelles, prévue ;

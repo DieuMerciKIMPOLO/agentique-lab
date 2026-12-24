@@ -5,13 +5,13 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from ..models import TaskCreate
-from .dependencies import ContainerDep
+from .dependencies import ContainerDep, CurrentUser, visible
 
 router = APIRouter(prefix="/api/tasks", tags=["tâches"])
 
 
 @router.post("", status_code=202)
-async def create_task(payload: TaskCreate, container: ContainerDep) -> dict[str, Any]:
+async def create_task(payload: TaskCreate, container: ContainerDep, user: CurrentUser) -> dict[str, Any]:
     task = await container.orchestrator.create_task(
         payload.type,
         payload.payload,
@@ -23,8 +23,12 @@ async def create_task(payload: TaskCreate, container: ContainerDep) -> dict[str,
 
 
 @router.get("")
-async def list_tasks(container: ContainerDep, session_id: str | None = None) -> list[dict[str, Any]]:
-    tasks = [task for task in container.store.tasks.values() if session_id is None or task["session_id"] == session_id]
+async def list_tasks(container: ContainerDep, user: CurrentUser, session_id: str | None = None) -> list[dict[str, Any]]:
+    tasks = [
+        task
+        for task in container.store.tasks.values()
+        if visible(task, user) and (session_id is None or task["session_id"] == session_id)
+    ]
     return [
         container.orchestrator.public_task(task)
         for task in sorted(tasks, key=lambda item: item["created_at"], reverse=True)
@@ -32,15 +36,18 @@ async def list_tasks(container: ContainerDep, session_id: str | None = None) -> 
 
 
 @router.get("/{task_id}")
-async def get_task(task_id: str, container: ContainerDep) -> dict[str, Any]:
+async def get_task(task_id: str, container: ContainerDep, user: CurrentUser) -> dict[str, Any]:
     task = container.store.tasks.get(task_id)
-    if task is None:
+    if task is None or not visible(task, user):
         raise HTTPException(status_code=404, detail="Tâche introuvable")
     return container.orchestrator.public_task(task)
 
 
 @router.post("/{task_id}/cancel")
-async def cancel_task(task_id: str, container: ContainerDep) -> dict[str, Any]:
+async def cancel_task(task_id: str, container: ContainerDep, user: CurrentUser) -> dict[str, Any]:
+    existing = container.store.tasks.get(task_id)
+    if existing is not None and not visible(existing, user):
+        raise HTTPException(status_code=404, detail="Tâche introuvable")
     task = await container.orchestrator.cancel_task(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Tâche introuvable")
