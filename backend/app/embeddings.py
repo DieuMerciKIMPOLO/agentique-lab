@@ -40,7 +40,9 @@ class HashingEmbedder:
     def embed(self, text: str) -> list[float]:
         vector = [0.0] * self.dimension
         for token in tokenize(text):
-            digest = hashlib.md5(token.encode("utf-8")).digest()
+            # MD5 utilisé comme fonction de dispersion d'embeddings
+            # (seau d'index), jamais pour un usage de sécurité.
+            digest = hashlib.md5(token.encode("utf-8"), usedforsecurity=False).digest()
             index = int.from_bytes(digest[:4], "little") % self.dimension
             sign = 1.0 if digest[4] % 2 == 0 else -1.0
             vector[index] += sign

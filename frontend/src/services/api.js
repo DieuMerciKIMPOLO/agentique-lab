@@ -32,6 +32,12 @@ export function websocketUrl(sessionId) {
   const url = new URL(API_URL);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.pathname = `/ws/sessions/${sessionId}`;
+  // Depuis la v0.6.0, la WebSocket vocale exige le jeton quand
+  // l'authentification est active côté backend : les navigateurs ne
+  // peuvent pas poser d'en-tête Authorization sur une WebSocket, le
+  // jeton transite donc en paramètre d'URL.
+  const token = getToken();
+  if (token) url.searchParams.set('token', token);
   return url.toString();
 }
 

@@ -8,6 +8,16 @@ describe('service API', () => {
     expect(websocketUrl('session_123')).toBe('ws://localhost:8000/ws/sessions/session_123');
   });
 
+  it('ajoute le jeton stocké à l’URL WebSocket (auth vocale v0.6.0)', async () => {
+    const { setToken, clearToken } = await import('./api.js');
+    setToken('jeton-ws', { email: 'a@example.com' });
+    try {
+      expect(websocketUrl('session_123')).toBe('ws://localhost:8000/ws/sessions/session_123?token=jeton-ws');
+    } finally {
+      clearToken();
+    }
+  });
+
   it('envoie une requête JSON et retourne la réponse', async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
