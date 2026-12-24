@@ -177,10 +177,14 @@ flowchart TD
 
 ## Observabilité et évaluation
 
-Le prototype fournit événements, audit, progression et corrélations. Pour passer en production, ajouter :
+Le prototype fournit événements, audit, progression, corrélations, logs JSON,
+métriques Prometheus, traces OpenTelemetry et visualisation Grafana avec Loki
+et Tempo. Voir [modules/observabilite.md](modules/observabilite.md).
 
-- traces OpenTelemetry par session, tâche, outil et appel LLM ;
-- métriques de latence voix, taux d'interruption, succès des tâches et retries ;
+Pour passer en production, ajouter notamment :
+
+- corrélation automatique logs/traces et exemplars ;
+- métriques de latence voix et taux d'interruption ;
 - évaluation des diagnostics sur incidents étiquetés ;
 - évaluation RAG : rappel des citations, fidélité et abstention ;
 - tests de charge WebSocket et workers ;
