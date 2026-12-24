@@ -48,7 +48,13 @@ docker compose config --quiet
 echo "Build et démarrage de la stack complète"
 docker compose up --build --detach
 
-wait_for_url "API health" "${API_URL}/api/health"
+if ! wait_for_url "API health" "${API_URL}/api/health"; then
+  echo "::group::Diagnostic backend (échec de l'attente de l'API)"
+  docker compose ps || true
+  docker compose logs --no-color --tail=120 backend postgres redis || true
+  echo "::endgroup::"
+  exit 1
+fi
 curl --fail --silent --show-error "${API_URL}/api/health" | grep -q '"status":"ok"'
 curl --fail --silent --show-error "${API_URL}/metrics" | grep -q 'agentique_http_requests_total'
 curl --fail --silent --show-error "${API_URL}/api/observability" | grep -q '"tracing"'
