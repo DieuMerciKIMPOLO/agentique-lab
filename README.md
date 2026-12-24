@@ -765,7 +765,14 @@ Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une
 
 - **v0.1.0** — prototype agentique initial, publiée ;
 - **v0.2.0** — observabilité complète Grafana/Prometheus/Loki/Tempo, publiée ;
-- **v0.3.0** — intégration Mistral Workflows en préparation sur `release/v0.3.0` ; publication après exécution réelle et vérification dashboard Mistral.
+- **v0.3.0** — intégration Mistral Workflows en préparation sur `release/v0.3.0` ; publication après exécution réelle et vérification dashboard Mistral ;
+- **v0.4.0** — persistance et authentification, prévue ;
+- **v0.5.0** — RAG avancé et MCP officiel, prévue ;
+- **v0.6.0** — durcissement et déploiement, prévue ;
+- **v0.7.0** — templates et générateur de projet à briques optionnelles, prévue ;
+- **v1.0.0** — production stable, prévue.
+
+Trajectoire retenue : **8 releases** au total, de la v0.1.0 à la v1.0.0. Les versions futures sont une feuille de route, pas des fonctionnalités déjà livrées.
 
 Historique détaillé dans le [CHANGELOG](CHANGELOG.md), processus dans [docs/processus-release.md](docs/processus-release.md) et décisions structurantes dans les [ADR](docs/adr/README.md).
 
