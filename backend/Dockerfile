@@ -5,8 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
-COPY requirements.txt .
+ARG INSTALL_OBSERVABILITY=false
+COPY requirements.txt requirements-observability.txt ./
 RUN pip install --no-cache-dir -r requirements.txt \
+    && if [ "$INSTALL_OBSERVABILITY" = "true" ]; then pip install --no-cache-dir -r requirements-observability.txt; fi \
     && adduser --disabled-password --gecos "" appuser
 COPY app ./app
 USER appuser

@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from ..observability import bind_context, log_event
 from ..state import Container
 from ..store import new_id
 from .dependencies import get_ws_container
@@ -103,6 +104,10 @@ class VoiceConnection:
 
     async def handle_message(self, message: dict[str, Any]) -> None:
         message_type = message.get("type")
+        known = {"ping", "voice_turn", "interrupt", "launch_task"}
+        self.container.observability.metrics.inc(
+            "agentique_websocket_messages_total", {"type": message_type if message_type in known else "unknown"}
+        )
         if message_type == "ping":
             await self.send({"type": "pong", "session_id": self.session_id})
         elif message_type == "voice_turn":
@@ -156,6 +161,14 @@ class VoiceConnection:
 async def session_websocket(websocket: WebSocket, session_id: str) -> None:
     await websocket.accept()
     container = get_ws_container(websocket)
+    container.websocket_connections += 1
+    container.observability.metrics.inc("agentique_websocket_connections_total")
     if session_id not in container.store.sessions:
         session_id = container.store.create_session("Session WebSocket")["id"]
-    await VoiceConnection(websocket, container, session_id).run()
+    try:
+        with bind_context(session_id=session_id):
+            log_event("websocket.connected")
+            await VoiceConnection(websocket, container, session_id).run()
+    finally:
+        container.websocket_connections = max(0, container.websocket_connections - 1)
+        log_event("websocket.disconnected", session_id=session_id)

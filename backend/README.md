@@ -9,7 +9,8 @@ Backend FastAPI du prototype `agentique-lab`.
 - analyser les incidents data ;
 - indexer et interroger les documents RAG ;
 - contrôler les outils et approbations ;
-- appeler Mistral côté serveur si l'option est activée.
+- appeler Mistral côté serveur si l'option est activée ;
+- émettre logs JSON, métriques Prometheus et traces OpenTelemetry.
 
 ## Entrées et sorties
 
@@ -31,6 +32,8 @@ Sorties : JSON structuré, événements temps réel, diagnostics, citations, ré
 | `app/rag.py` | découpage et TF-IDF |
 | `app/incidents.py` | signatures et exemples |
 | `app/tools.py` | registre et permissions |
+| `app/observability.py` | logs JSON, métriques, traces, snapshot |
+| `app/middleware.py` | request ID, durée et métriques HTTP |
 
 ## Lancer
 
