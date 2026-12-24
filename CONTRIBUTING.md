@@ -39,3 +39,9 @@ docker compose config --quiet
 ## Pull requests
 
 Expliquez le problème, la solution, les tests exécutés et les limites restantes. Ajoutez une capture pour tout changement d'interface. Les petites pull requests relues facilement sont préférables aux changements massifs.
+
+## Versions, changelog et décisions
+
+- Chaque version se développe sur une branche `release/vX.Y.Z` et suit le [processus de release](docs/processus-release.md).
+- Toute modification notable est consignée dans le [CHANGELOG](CHANGELOG.md), sous la version en cours.
+- Toute décision structurante fait l'objet d'un [ADR](docs/adr/README.md) court, ajouté dans la même pull request.

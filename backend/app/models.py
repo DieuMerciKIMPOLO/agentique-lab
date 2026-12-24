@@ -48,3 +48,15 @@ class ToolInvoke(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     approved: bool = False
     session_id: str | None = None
+
+
+class IncidentWorkflowCreate(BaseModel):
+    title: str = Field(default="Incident data", min_length=1, max_length=160)
+    logs: str = Field(min_length=1, max_length=100_000)
+    session_id: str | None = None
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class WorkflowApproval(BaseModel):
+    approved: bool
+    comment: str = Field(default="", max_length=1_000)

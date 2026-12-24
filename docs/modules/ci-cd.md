@@ -58,3 +58,9 @@ cd .. && bash scripts/smoke-test.sh
 6. **Smoke test Docker** : `bash scripts/smoke-test.sh` démarre la stack complète par défaut, vérifie API, métriques, frontend, Prometheus, Grafana, Loki, Tempo, Alloy, Collector et scrape Prometheus, affiche état/logs en cas d’échec et arrête les conteneurs.
 
 Aucun E2E navigateur complet n'est encore configuré ; les interactions sont testées au niveau composants et le démarrage réel au niveau smoke test.
+
+## Processus de release et scans de sécurité
+
+Le cycle complet — branche `release/vX.Y.Z`, milestone, pull request, CI verte, fusion, tag, release GitHub et changelog — est décrit dans [docs/processus-release.md](../processus-release.md).
+
+Dependabot surveille déjà pip, npm, GitHub Actions et les images Docker de base. Les scans supplémentaires proposés (`pip-audit`, `npm audit`, CodeQL, secret scanning, scan d'images) y sont planifiés un par un, dans des pull requests dédiées, pour ne pas perturber une release en cours de validation.

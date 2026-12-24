@@ -10,6 +10,9 @@ Ce document explique les mécanismes du prototype. Il décrit une architecture g
 4. **Conserver les preuves.** Incidents et RAG retournent leurs sources.
 5. **Fonctionner sans fournisseur externe.** Le mode local est le chemin par défaut et testé.
 6. **Isoler les adaptateurs.** Mistral est derrière une interface remplaçable.
+7. **Ne pas coupler le domaine à l'orchestrateur.** Le harness maison actuel
+   doit évoluer vers un port stable, avec des adaptateurs Mistral Workflows,
+   LangGraph ou Temporal. Voir [modules/orchestrateurs.md](modules/orchestrateurs.md).
 
 ## Architecture en couches
 
@@ -196,6 +199,7 @@ Pour passer en production, ajouter notamment :
 |---|---|
 | Persistance | PostgreSQL derrière le store |
 | File distribuée | Redis, RabbitMQ, SQS ou équivalent |
+| Orchestration durable/agentique | Port stable + adaptateurs Mistral Workflows, LangGraph, Temporal ; voir [modules/orchestrateurs.md](modules/orchestrateurs.md) |
 | RAG sémantique | embeddings + base vectorielle |
 | Voix serveur | WebRTC + ASR/TTS streaming |
 | MCP officiel | SDK MCP et transport JSON-RPC |

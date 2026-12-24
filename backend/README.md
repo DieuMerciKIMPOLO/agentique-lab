@@ -10,6 +10,7 @@ Backend FastAPI du prototype `agentique-lab`.
 - indexer et interroger les documents RAG ;
 - contrôler les outils et approbations ;
 - appeler Mistral côté serveur si l'option est activée ;
+- démarrer/piloter le workflow d'incident local ou Mistral Workflows ;
 - émettre logs JSON, métriques Prometheus et traces OpenTelemetry.
 
 ## Entrées et sorties
@@ -29,6 +30,8 @@ Sorties : JSON structuré, événements temps réel, diagnostics, citations, ré
 | `app/orchestrator.py` | file, workers, retries, timeouts, annulation |
 | `app/store.py` | état mémoire, événements, audit |
 | `app/llm.py` | adaptateurs local et Mistral |
+| `app/workflows.py` | port workflows, adaptateurs local et Mistral Workflows |
+| `app/services/incident_workflow_service.py` | cas d'usage incident, approbation, repli, idempotence |
 | `app/rag.py` | découpage et TF-IDF |
 | `app/incidents.py` | signatures et exemples |
 | `app/tools.py` | registre et permissions |
@@ -66,3 +69,4 @@ pytest -q
 - Ajouter un type de tâche dans `app/handlers.py` et son littéral dans `app/models.py`.
 - Ajouter un outil dans `app/tool_factory.py` avec schéma et permission.
 - Ajouter un fournisseur LLM derrière `LlmService`, avec mock HTTP en test.
+- Ajouter un fournisseur de workflows derrière `WorkflowProvider`, avec mock HTTP en test.
