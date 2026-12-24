@@ -15,11 +15,11 @@ Voir le [processus de release](docs/processus-release.md) et les [décisions d'a
 
 ## [Non publié]
 
-### En cours — v0.3.0, Mistral Workflows
+## [0.3.0] — 2026-12-24
 
-Branche : `release/v0.3.0`. Publication seulement après exécution Mistral Workflows réelle et vérification dans le dashboard Mistral.
+Branche : `release/v0.3.0`. Pull request #15 fusionnée dans `main` après CI verte ; release GitHub publiée. Limite consignée : l'exécution Mistral Workflows réelle et la vérification dans le dashboard Mistral restent à faire séparément.
 
-#### Ajouté
+### Ajouté
 
 - Port `WorkflowProvider` séparé du domaine, adaptateur local par défaut et adaptateur HTTP Mistral Workflows injectable.
 - Workflow d'incident data : diagnostic structuré, correctif proposé, validation humaine par signal, annulation et aucune action externe appliquée.
@@ -29,7 +29,7 @@ Branche : `release/v0.3.0`. Publication seulement après exécution Mistral Work
 - Squelette worker `incident-analysis` dans `examples/mistral-workflows/`.
 - Documentation Mistral Workflows, orchestrateurs, changelog, ADR et processus de release.
 
-#### Validation
+### Validation
 
 - Tests unitaires et d'intégration avec mocks HTTP : succès, approbation, annulation, erreur API, timeout, idempotence et repli local.
 - Clé Mistral enregistrée dans le stockage sécurisé Muse et API Mistral de base vérifiée par appels réels le 24 décembre 2026.
@@ -93,6 +93,7 @@ Branche : `release/v0.1.0`. Première version publique du prototype.
 - Appel Mistral réel à tester avec une clé enregistrée de façon sécurisée.
 - Pas encore de test E2E navigateur complet type Playwright.
 
-[Non publié]: https://github.com/DieuMerciKIMPOLO/agentique-lab/compare/v0.2.0...HEAD
+[Non publié]: https://github.com/DieuMerciKIMPOLO/agentique-lab/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/DieuMerciKIMPOLO/agentique-lab/releases/tag/v0.3.0
 [0.2.0]: https://github.com/DieuMerciKIMPOLO/agentique-lab/releases/tag/v0.2.0
 [0.1.0]: https://github.com/DieuMerciKIMPOLO/agentique-lab/releases/tag/v0.1.0

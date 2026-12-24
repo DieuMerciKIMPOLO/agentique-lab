@@ -100,14 +100,14 @@ Le principe directeur est simple : **le modèle propose, le harness contrôle, l
 - **Tempo + OpenTelemetry Collector** reçoivent les traces HTTP, tâches, outils, LLM, incidents et RAG.
 - Panneau React « Santé du harness » pour la vue immédiate, `/metrics` pour Prometheus et `/api/observability` pour le JSON.
 
-### Mistral Workflows (v0.3.0 en préparation)
+### Mistral Workflows (v0.3.0)
 
 - Port `WorkflowProvider` séparé du domaine incident.
 - Adaptateur local par défaut, sans réseau ni clé.
 - Adaptateur HTTP Mistral Workflows injectable et testé par mocks : démarrage, statut, signal d'approbation et annulation.
 - `execution_id` déterministe via `idempotency_key`, corrélation propagée, logs bruts non envoyés au fournisseur distant.
 - Squelette worker `incident-analysis` dans `examples/mistral-workflows/`.
-- Test API Mistral de base déjà vérifié dans l'environnement Muse ; exécution Workflows réelle et dashboard Mistral encore à vérifier avant publication v0.3.0.
+- Test API Mistral de base déjà vérifié dans l'environnement Muse ; exécution Workflows réelle et dashboard Mistral restent à vérifier séparément, limite explicitement consignée dans la release v0.3.0.
 
 Guide complet : [docs/modules/mistral-workflows.md](docs/modules/mistral-workflows.md).
 
@@ -765,7 +765,7 @@ Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une
 
 - **v0.1.0** — prototype agentique initial, publiée ;
 - **v0.2.0** — observabilité complète Grafana/Prometheus/Loki/Tempo, publiée ;
-- **v0.3.0** — intégration Mistral Workflows en préparation sur `release/v0.3.0` ; publication après exécution réelle et vérification dashboard Mistral ;
+- **v0.3.0** — intégration Mistral Workflows, publiée ; exécution réelle et dashboard Mistral restent à vérifier séparément ;
 - **v0.4.0** — persistance et authentification, prévue ;
 - **v0.5.0** — RAG avancé et MCP officiel, prévue ;
 - **v0.6.0** — durcissement et déploiement, prévue ;

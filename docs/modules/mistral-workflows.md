@@ -49,7 +49,7 @@ stockage sécurisé et vérifiée par un appel API Mistral de base le
 24 décembre 2026 : liste de modèles et chat completion réussis. Cette
 vérification ne prouve pas encore Mistral Workflows : l'exécution du workflow,
 le worker enregistré et l'apparition dans le dashboard Mistral restent à
-vérifier séparément avant publication de la release v0.3.0.
+vérifier séparément ; cette limite est consignée dans la release v0.3.0.
 
 ## API agentique-lab
 
@@ -96,13 +96,13 @@ Les tests CI utilisent `httpx.MockTransport` : démarrage, corrélation,
 idempotence, signal d'approbation, annulation, erreur HTTP, timeout et repli
 local sans clé. Aucun test CI n'appelle Mistral réel.
 
-Validation restante avant de publier v0.3.0 :
+Validation réelle restante, consignée comme limite de la v0.3.0 :
 
 1. enregistrer/lancer le worker `incident-analysis` dans le workspace Mistral ;
 2. démarrer une exécution réelle avec des logs d'exemple non sensibles ;
 3. envoyer l'approbation humaine ;
 4. vérifier l'exécution et son résultat dans le dashboard Mistral ;
-5. consigner le résultat dans les notes de release, sans secret.
+5. consigner le résultat dans un correctif ou la release suivante, sans secret.
 
 ## Limites
 

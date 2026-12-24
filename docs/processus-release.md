@@ -60,7 +60,7 @@ Un milestone par version, nommé exactement comme la release :
 |---|---|---|
 | `v0.1.0` | Prototype agentique initial | Publiée |
 | `v0.2.0` | Observabilité complète Grafana/Prometheus/Loki/Tempo | Publiée |
-| `v0.3.0` | Intégration Mistral Workflows testée et vérifiée au dashboard | En cours |
+| `v0.3.0` | Intégration Mistral Workflows ; exécution réelle et dashboard à vérifier séparément | Publiée |
 | `v0.4.0` | Persistance et authentification | Prévue |
 | `v0.5.0` | RAG avancé et MCP officiel | Prévue |
 | `v0.6.0` | Durcissement et déploiement | Prévue |
