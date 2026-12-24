@@ -257,7 +257,6 @@ class MistralWorkflowProvider:
             "execution_id": execution_id,
             "wait_for_result": False,
             "call_context": {"correlation_id": correlation_id, "source": "agentique-lab"},
-            "custom_tracing_attributes": {"correlation_id": correlation_id},
         }
         if self.settings.mistral_workflow_deployment_name:
             body["deployment_name"] = self.settings.mistral_workflow_deployment_name

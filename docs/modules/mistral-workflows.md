@@ -25,11 +25,11 @@ diagnostic structuré est transmis dans l'input du workflow.
 - Clé absente ou erreur fournisseur au démarrage : repli local explicite avec
   `fallback_used=true` et une raison non sensible.
 
-Le workflow distant doit déjà être enregistré par un worker Mistral Workflows.
-Un squelette est fourni dans
-[`examples/mistral-workflows/incident_workflow.py`](../../examples/mistral-workflows/incident_workflow.py) :
+Le workflow distant est enregistré par le worker déployable fourni dans
+[`examples/mistral-workflows/`](../../examples/mistral-workflows/README.md) :
 workflow `incident-analysis`, signal `human_approval`, attente de validation
-humaine et résultat `external_action_applied=false`.
+humaine et résultat `external_action_applied=false`. Le déploiement managed
+utilisé par agentique-lab s'appelle `agentique-lab-incident-analysis`.
 
 ## Configuration
 
@@ -45,11 +45,8 @@ MISTRAL_WORKFLOW_TIMEOUT_SECONDS=30
 
 La clé ne doit jamais être exposée au frontend, aux logs, aux tests ou au
 dépôt. Dans l'environnement Muse de Dieu, la clé a été enregistrée dans le
-stockage sécurisé et vérifiée par un appel API Mistral de base le
-24 décembre 2026 : liste de modèles et chat completion réussis. Cette
-vérification ne prouve pas encore Mistral Workflows : l'exécution du workflow,
-le worker enregistré et l'apparition dans le dashboard Mistral restent à
-vérifier séparément ; cette limite est consignée dans la release v0.3.0.
+stockage sécurisé. Le worker managed lit le jeton de compte de service
+injecté par Mistral : aucune clé API n'est mise dans l'image.
 
 ## API agentique-lab
 
@@ -96,19 +93,27 @@ Les tests CI utilisent `httpx.MockTransport` : démarrage, corrélation,
 idempotence, signal d'approbation, annulation, erreur HTTP, timeout et repli
 local sans clé. Aucun test CI n'appelle Mistral réel.
 
-Validation réelle restante, consignée comme limite de la v0.3.0 :
+Validation réelle effectuée le 24 décembre 2026 :
 
-1. enregistrer/lancer le worker `incident-analysis` dans le workspace Mistral ;
-2. démarrer une exécution réelle avec des logs d'exemple non sensibles ;
-3. envoyer l'approbation humaine ;
-4. vérifier l'exécution et son résultat dans le dashboard Mistral ;
-5. consigner le résultat dans un correctif ou la release suivante, sans secret.
+- déploiement managed `agentique-lab-incident-analysis` créé depuis
+  l'archive locale du worker, workflow `incident-analysis` enregistré et actif ;
+- exécution de test `incident-test-8ccfbe012a954412` démarrée avec un
+  diagnostic PySpark non sensible ;
+- signal `human_approval` accepté, exécution terminée `COMPLETED` avec
+  `status=approved` et `external_action_applied=false` ;
+- l'exécution est visible dans Studio › Workflows › Exécutions sous le nom
+  `incident-analysis`.
+
+Point d'attention découvert pendant la validation : ne pas envoyer
+`custom_tracing_attributes` à l'exécution avec le SDK worker 4.4.0, cela
+provoquait une erreur d'intercepteur de tracing côté worker. La corrélation
+passe par `call_context.correlation_id` et l'en-tête `X-Correlation-ID`.
 
 ## Limites
 
 - L'état agentique-lab reste en mémoire : après redémarrage, le lien local
   incident/exécution est perdu même si l'exécution Mistral existe encore.
-- Le backend ne déploie pas le worker Mistral Workflows.
+- Le backend ne déploie pas le worker : le déploiement managed se fait depuis `examples/mistral-workflows/`.
 - L'approbation ne déclenche aucune action externe : pas de relance de job,
   pas de modification d'infrastructure, pas de pull request automatique.
 - La persistance, l'authentification multi-utilisateur et les quotas restent
