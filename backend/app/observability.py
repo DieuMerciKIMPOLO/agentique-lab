@@ -254,7 +254,12 @@ class Observability:
                 "failed": int(m.counter_total("agentique_tasks_total", status="failed")),
                 "cancelled": int(m.counter_total("agentique_tasks_total", status="cancelled")),
                 "retries": int(m.counter_total("agentique_task_retries_total")),
+                "quota_rejections": int(m.counter_total("agentique_task_quota_rejections_total")),
                 "latency": m.histogram_summary("agentique_task_duration_seconds"),
+            },
+            "cache": {
+                "hits": int(m.counter_total("agentique_cache_total", status="hit")),
+                "misses": int(m.counter_total("agentique_cache_total", status="miss")),
             },
             "llm": {
                 "calls": int(m.counter_total("agentique_llm_calls_total")),

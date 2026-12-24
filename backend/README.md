@@ -27,16 +27,19 @@ Sorties : JSON structuré, événements temps réel, diagnostics, citations, ré
 | `app/state.py` | injection des dépendances |
 | `app/api/` | routes par domaine |
 | `app/services/` | logique métier incidents, RAG, voix |
-| `app/orchestrator.py` | file, workers, retries, timeouts, annulation |
+| `app/orchestrator.py` | workers, réservation de file, quotas, retries, timeouts, annulation |
+| `app/task_queue.py` | port de file de tâches, adaptateurs mémoire et Redis (réservation `BLMOVE`) |
 | `app/store.py` | état mémoire + persistance optionnelle, événements, audit |
 | `app/db.py` / `app/repository.py` | schéma SQLAlchemy et accès persistant (PostgreSQL/SQLite) |
 | `app/migrations.py` | migrations de schéma versionnées |
 | `app/auth.py` | comptes, PBKDF2, JWT, rôles et tenants |
-| `app/cache.py` | cache et verrous Redis ou mémoire |
+| `app/cache.py` | cache et verrous Redis ou mémoire, invalidation par préfixe |
 | `app/llm.py` | adaptateurs local et Mistral |
 | `app/workflows.py` | port workflows, adaptateurs local et Mistral Workflows |
 | `app/services/incident_workflow_service.py` | cas d'usage incident, approbation, repli, idempotence |
-| `app/rag.py` | découpage et TF-IDF |
+| `app/rag.py` | découpage et recherche hybride TF-IDF + vectorielle |
+| `app/embeddings.py` / `app/vector_store.py` | ports embeddings et vector store, adaptateurs locaux |
+| `app/tokenization.py` | tokenisation partagée (lexical et embeddings) |
 | `app/incidents.py` | signatures et exemples |
 | `app/tools.py` | registre et permissions |
 | `app/observability.py` | logs JSON, métriques, traces, snapshot |
