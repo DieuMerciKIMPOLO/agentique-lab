@@ -1,0 +1,4 @@
+26/12/24 08:14:02 ERROR YarnClusterScheduler: Lost executor 7 on worker-03
+java.lang.OutOfMemoryError: Java heap space
+org.apache.spark.shuffle.FetchFailedException: Error in opening FileSegmentManagedBuffer
+ERROR SparkContext: Error initializing SparkContext.
