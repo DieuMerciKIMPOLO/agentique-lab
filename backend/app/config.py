@@ -46,6 +46,15 @@ class Settings:
     embedding_dimension: int = 256
     vector_store: str = "memory"
     rag_hybrid_alpha: float = 0.5
+    # Voix serveur (v0.6.0) : ports ASR/TTS derrière adaptateurs.
+    # `stub` = double de démonstration étiqueté, `command` = moteur externe
+    # (whisper/piper…), `disabled` = fonction désactivée proprement.
+    asr_provider: str = "stub"
+    asr_command: str | None = None
+    tts_provider: str = "stub"
+    tts_command: str | None = None
+    voice_command_timeout_seconds: float = 60.0
+    voice_audio_max_bytes: int = 5_000_000
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -87,6 +96,12 @@ class Settings:
             embedding_dimension=max(16, int(os.getenv("EMBEDDING_DIMENSION", "256"))),
             vector_store=os.getenv("VECTOR_STORE", "memory").strip().lower(),
             rag_hybrid_alpha=min(1.0, max(0.0, float(os.getenv("RAG_HYBRID_ALPHA", "0.5")))),
+            asr_provider=os.getenv("ASR_PROVIDER", "stub").strip().lower(),
+            asr_command=os.getenv("ASR_COMMAND") or None,
+            tts_provider=os.getenv("TTS_PROVIDER", "stub").strip().lower(),
+            tts_command=os.getenv("TTS_COMMAND") or None,
+            voice_command_timeout_seconds=max(1.0, float(os.getenv("VOICE_COMMAND_TIMEOUT_SECONDS", "60"))),
+            voice_audio_max_bytes=max(1024, int(os.getenv("VOICE_AUDIO_MAX_BYTES", "5000000"))),
         )
 
     @property
