@@ -23,6 +23,7 @@ const post = (path, body) => request(path, { method: 'POST', body: JSON.stringif
 
 export const api = {
   health: () => request('/api/health'),
+  observability: () => request('/api/observability'),
   createSession: () => post('/api/sessions', { title: 'Session agentique-lab' }),
   tasks: (sessionId) => request(`/api/tasks?session_id=${encodeURIComponent(sessionId)}`),
   events: (sessionId) => request(`/api/events?session_id=${encodeURIComponent(sessionId)}&limit=80`),

@@ -3,17 +3,22 @@ from __future__ import annotations
 from typing import Any
 
 from ..llm import LlmService
+from ..observability import Observability
 from ..rag import RagIndex
 
 
 class RagService:
     """Recherche documentaire et synthèse strictement sourcée."""
 
-    def __init__(self, index: RagIndex, llm: LlmService) -> None:
+    def __init__(self, index: RagIndex, llm: LlmService, observability: Observability | None = None) -> None:
         self.index = index
         self.llm = llm
+        self.observability = observability
 
     def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+        if self.observability:
+            with self.observability.tracer.span("rag.search", **{"rag.limit": limit}):
+                return self.index.search(query, limit)
         return self.index.search(query, limit)
 
     async def answer(self, query: str, limit: int = 5, use_llm: bool = False) -> dict[str, Any]:

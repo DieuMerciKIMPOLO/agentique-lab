@@ -10,7 +10,8 @@ Interface française du prototype `agentique-lab`, construite avec Vite et React
 - analyser et approuver des incidents ;
 - interroger le RAG et afficher les citations ;
 - invoquer les outils selon leurs permissions ;
-- afficher le journal d'événements.
+- afficher le journal d'événements ;
+- afficher le panneau d'observabilité « Santé du harness ».
 
 ## Organisation
 

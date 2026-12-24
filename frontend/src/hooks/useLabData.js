@@ -9,19 +9,22 @@ export function useLabData() {
   const [tools, setTools] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [examples, setExamples] = useState([]);
+  const [observability, setObservability] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async (activeSession = session) => {
     if (!activeSession) return;
-    const [nextTasks, nextEvents, nextDocuments] = await Promise.all([
+    const [nextTasks, nextEvents, nextDocuments, nextObservability] = await Promise.all([
       api.tasks(activeSession.id),
       api.events(activeSession.id),
       api.documents(),
+      api.observability(),
     ]);
     setTasks(nextTasks);
     setEvents(nextEvents);
     setDocuments(nextDocuments);
+    setObservability(nextObservability);
   }, [session]);
 
   useEffect(() => {
@@ -68,6 +71,7 @@ export function useLabData() {
     tools,
     documents,
     examples,
+    observability,
     error,
     loading,
     refresh,

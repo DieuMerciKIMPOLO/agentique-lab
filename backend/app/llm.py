@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass
 from typing import Protocol
 
 import httpx
 
 from .config import Settings
+from .observability import Observability, log_event
 
 
 @dataclass(frozen=True)
@@ -101,8 +103,14 @@ class MistralLlmProvider:
 
 
 class LlmService:
-    def __init__(self, settings: Settings, mistral_provider: MistralLlmProvider | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        mistral_provider: MistralLlmProvider | None = None,
+        observability: Observability | None = None,
+    ) -> None:
         self.settings = settings
+        self.observability = observability
         self.local = LocalLlmProvider()
         self.mistral = mistral_provider or MistralLlmProvider(settings)
 
@@ -115,7 +123,7 @@ class LlmService:
             "mistral_model": self.settings.mistral_model if self.settings.llm_provider == "mistral" else None,
         }
 
-    async def generate(
+    async def _generate(
         self,
         system_prompt: str,
         user_prompt: str,
@@ -144,3 +152,51 @@ class LlmService:
                 fallback_used=True,
                 fallback_reason=str(exc),
             )
+
+    async def generate(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        local_fallback_text: str,
+        force_llm: bool = False,
+    ) -> LlmResult:
+        started = time.perf_counter()
+        try:
+            if self.observability:
+                with self.observability.tracer.span(
+                    "llm.generate", **{"llm.requested_provider": self.settings.llm_provider}
+                ):
+                    result = await self._generate(
+                        system_prompt, user_prompt, local_fallback_text=local_fallback_text, force_llm=force_llm
+                    )
+            else:
+                result = await self._generate(
+                    system_prompt, user_prompt, local_fallback_text=local_fallback_text, force_llm=force_llm
+                )
+        except Exception as exc:
+            if self.observability:
+                self.observability.record_error("llm", type(exc).__name__, "error")
+                self.observability.metrics.inc(
+                    "agentique_llm_calls_total",
+                    {"provider": self.settings.llm_provider, "model": "unknown", "status": "error"},
+                )
+            raise
+        duration = time.perf_counter() - started
+        status = "fallback" if result.fallback_used else "success"
+        if self.observability:
+            labels = {"provider": result.provider, "model": result.model or "local", "status": status}
+            self.observability.metrics.inc("agentique_llm_calls_total", labels)
+            self.observability.metrics.observe(
+                "agentique_llm_duration_seconds",
+                duration,
+                {"provider": result.provider, "model": result.model or "local"},
+            )
+        log_event(
+            "llm.generate",
+            provider=result.provider,
+            model=result.model or "local",
+            status=status,
+            duration_ms=round(duration * 1000, 3),
+        )
+        return result

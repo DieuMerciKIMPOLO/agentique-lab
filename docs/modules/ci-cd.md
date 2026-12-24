@@ -55,6 +55,6 @@ cd .. && bash scripts/smoke-test.sh
 3. **Couverture backend** : `pytest -q --cov=app --cov-report=term-missing`, seuil de 80 %.
 4. **Frontend unitaire/services** : `npm run test:unit`.
 5. **Frontend composants** : `npm run test:components`.
-6. **Smoke test Docker** : `bash scripts/smoke-test.sh` démarre la stack, attend l'API, vérifie le frontend, affiche les logs en cas d'échec et arrête les conteneurs.
+6. **Smoke test Docker** : `bash scripts/smoke-test.sh` démarre la stack complète par défaut, vérifie API, métriques, frontend, Prometheus, Grafana, Loki, Tempo, Alloy, Collector et scrape Prometheus, affiche état/logs en cas d’échec et arrête les conteneurs.
 
 Aucun E2E navigateur complet n'est encore configuré ; les interactions sont testées au niveau composants et le démarrage réel au niveau smoke test.

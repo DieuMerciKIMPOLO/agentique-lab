@@ -27,6 +27,7 @@ Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Un
 - [Démarrage rapide avec Docker Compose](#démarrage-rapide-avec-docker-compose)
 - [Démarrage local sans Docker](#démarrage-local-sans-docker)
 - [Configurer Mistral AI](#configurer-mistral-ai)
+- [Observabilité avec Grafana](#observabilité-avec-grafana)
 - [Variables d'environnement](#variables-denvironnement)
 - [Exemples d'utilisation](#exemples-dutilisation)
 - [API REST et WebSocket](#api-rest-et-websocket)
@@ -90,11 +91,19 @@ Le principe directeur est simple : **le modèle propose, le harness contrôle, l
 
 > Le registre est **inspiré de MCP** et prépare le contrat métier. Il n'implémente pas encore le transport JSON-RPC ni la négociation de capacités du protocole MCP officiel. La voie d'évolution est documentée dans [docs/modules/outils-mcp.md](docs/modules/outils-mcp.md).
 
+### Observabilité complète
+
+- **Grafana** comme outil principal de visualisation, dashboard provisionné.
+- **Prometheus** scrape les métriques HTTP, tâches, LLM, outils, WebSocket et workers.
+- **Loki + Alloy** collectent les logs JSON du backend.
+- **Tempo + OpenTelemetry Collector** reçoivent les traces HTTP, tâches, outils, LLM, incidents et RAG.
+- Panneau React « Santé du harness » pour la vue immédiate, `/metrics` pour Prometheus et `/api/observability` pour le JSON.
+
 ### Interface React
 
 - Tableau de bord français et responsive.
 - Schéma visuel des deux boucles.
-- Panneaux fonctionnels voix, tâches, incidents, RAG, outils et événements.
+- Panneaux fonctionnels voix, tâches, incidents, RAG, outils, observabilité et événements.
 - États de chargement et d'erreur, libellés accessibles et navigation au clavier de base.
 
 ## Architecture en un coup d'œil
@@ -229,7 +238,9 @@ agentique-lab/
 │   │   ├── incidents.py      # Règles déterministes et exemples
 │   │   ├── llm.py            # Adaptateurs local et Mistral
 │   │   ├── main.py           # Assemblage FastAPI uniquement
+│   │   ├── middleware.py     # Request ID, durée et métriques HTTP
 │   │   ├── models.py         # Contrats Pydantic
+│   │   ├── observability.py  # Logs JSON, métriques, traces, snapshot
 │   │   ├── orchestrator.py   # File, workers, retries, timeouts, annulation
 │   │   ├── rag.py            # Découpage et index TF-IDF
 │   │   ├── state.py          # Conteneur de dépendances
@@ -258,8 +269,9 @@ agentique-lab/
 │   ├── architecture.md
 │   └── modules/              # Documentation par domaine
 ├── examples/                 # Logs et document de démonstration
+├── observability/            # Prometheus, Loki, Tempo, Collector, Grafana provisionné
 ├── scripts/
-│   └── smoke-test.sh         # Démarrage Docker + vérifications API/frontend
+│   └── smoke-test.sh         # Stack complète + vérifications app/observabilité
 ├── .github/
 │   ├── workflows/            # CI, publication GHCR, release
 │   ├── ISSUE_TEMPLATE/
@@ -296,8 +308,16 @@ docker compose up --build
 Ouvrez ensuite :
 
 - interface : <http://localhost:8080>
+- **Grafana (observabilité)** : <http://localhost:3000> (`admin` / `admin` en local, à changer)
 - API : <http://localhost:8000/api/health>
+- métriques : <http://localhost:8000/metrics>
 - documentation OpenAPI : <http://localhost:8000/docs>
+- Prometheus : <http://localhost:9090>
+
+`docker compose up --build` démarre par défaut backend, frontend, Grafana,
+Prometheus, Loki, Alloy, Tempo et OpenTelemetry Collector. Prévoyez environ
+4 Go de RAM libre. Détails, ports, requêtes et désactivation propre :
+[docs/modules/observabilite.md](docs/modules/observabilite.md).
 
 Arrêt :
 
@@ -409,6 +429,19 @@ curl -X POST http://localhost:8000/api/rag/answer \
 
 Vérifiez `provider`, `model`, `fallback_used` et les citations. Les tests automatisés utilisent un transport HTTP simulé : ils ne font aucun appel réseau réel et ne demandent aucune clé.
 
+## Observabilité avec Grafana
+
+L’outil de visualisation principal est **Grafana** : <http://localhost:3000>.
+Le dashboard `agentique-lab — Observabilité` et les datasources Prometheus,
+Loki et Tempo sont provisionnés automatiquement au démarrage Docker.
+
+- Métriques : Prometheus scrape `backend:8000/metrics` toutes les 15 secondes.
+- Logs : Alloy envoie les logs JSON Docker du backend vers Loki.
+- Traces : le backend envoie ses spans OpenTelemetry au Collector, qui les transmet à Tempo.
+- Vue immédiate : panneau React « Santé du harness » alimenté par `/api/observability`.
+
+Guide complet : [docs/modules/observabilite.md](docs/modules/observabilite.md).
+
 ## Variables d'environnement
 
 | Variable | Défaut | Rôle |
@@ -422,6 +455,11 @@ Vérifiez `provider`, `model`, `fallback_used` et les citations. Les tests autom
 | `MISTRAL_BASE_URL` | `https://api.mistral.ai/v1` | Base URL de l'API compatible chat completions |
 | `MISTRAL_TIMEOUT_SECONDS` | `20` | Timeout HTTP Mistral |
 | `VITE_API_URL` | `http://localhost:8000` | URL publique du backend pour le frontend |
+| `LOG_LEVEL` / `LOG_FORMAT` | `INFO` / `json` | Logs backend structurés |
+| `INSTALL_OBSERVABILITY` | `true` en Compose | Installe les dépendances OpenTelemetry dans l’image backend |
+| `OTEL_ENABLED` / `OTEL_EXPORTER` | `true` / `otlp` en Compose | Traces vers Tempo via Collector |
+| `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` | `admin` / `admin` | Identifiants Grafana locaux, à changer |
+| `*_PORT` | voir `.env.example` | Ports frontend, backend et observabilité |
 
 Voir [.env.example](.env.example).
 
@@ -484,6 +522,8 @@ Un outil sensible comme `incident.approve_fix` renvoie `403` tant que `approved`
 | Méthode | Route | Description |
 |---|---|---|
 | `GET` | `/api/health` | Santé, workers et état LLM sans secret |
+| `GET` | `/api/observability` | Snapshot JSON compteurs, latences, erreurs, workers/file |
+| `GET` | `/metrics` | Métriques au format Prometheus |
 | `POST` | `/api/sessions` | Créer une session |
 | `GET` | `/api/sessions` | Lister les sessions |
 | `GET` | `/api/events` | Journal d'événements, filtrable par session |
@@ -535,16 +575,16 @@ Messages serveur principaux :
 
 ## Tests et qualité
 
-La stratégie suit une pyramide simple : beaucoup de tests rapides et ciblés, des tests d'intégration sur les contrats API/WebSocket, puis un smoke test de la stack Docker complète en CI.
+La suite compte **48 tests automatisés** (31 backend, 17 frontend), plus le smoke test Docker complet. La stratégie suit une pyramide simple : beaucoup de tests rapides et ciblés, des tests d'intégration sur les contrats API/WebSocket, puis un smoke test de la stack Docker complète en CI.
 
 | Niveau | Périmètre | Commande |
 |---|---|---|
-| Unitaire backend | incidents, RAG, outils/permissions, orchestrateur, Mistral mocké et replis | `pytest -q -m unit` |
-| Intégration backend | API REST, approbation, documents/RAG, tâches, annulation, WebSocket | `pytest -q -m integration` |
+| Unitaire backend | incidents, RAG, outils/permissions, orchestrateur, Mistral mocké, métriques/logs/tracing no-op | `pytest -q -m unit` |
+| Intégration backend | API REST, approbation, documents/RAG, tâches, annulation, WebSocket, `/metrics`, `/api/observability` | `pytest -q -m integration` |
 | Couverture backend | branches du package `app`, seuil prudent de 80 % | `pytest -q --cov=app --cov-report=term-missing` |
 | Unitaire frontend | fonctions pures et service API avec `fetch` mocké | `npm run test:unit` |
-| Composants frontend | tâches, événements, outils sensibles et RAG avec Testing Library | `npm run test:components` |
-| Smoke test Docker | build, démarrage Compose, health API, page frontend, logs si échec, arrêt propre | `bash scripts/smoke-test.sh` |
+| Composants frontend | tâches, événements, outils sensibles, RAG et observabilité avec Testing Library | `npm run test:components` |
+| Smoke test Docker | stack complète, API/métriques, frontend, Prometheus/Grafana/Loki/Tempo/Alloy/Collector, scrape, logs si échec, arrêt propre | `bash scripts/smoke-test.sh` |
 
 ### Backend
 
@@ -578,7 +618,7 @@ npm run build
 bash scripts/smoke-test.sh
 ```
 
-Le script valide Compose, construit et démarre les conteneurs, attend `GET /api/health`, vérifie que le frontend sert bien `agentique-lab`, affiche les logs Compose en cas d'échec et arrête toujours la stack proprement.
+Le script valide Compose, construit et démarre la stack complète, vérifie API, `/metrics`, `/api/observability`, frontend, Prometheus, Grafana, Loki, Tempo, Alloy, le Collector et le scrape Prometheus, affiche état et logs en cas d’échec, puis arrête toujours la stack proprement.
 
 Il n'y a pas encore de test E2E navigateur complet type Playwright : le smoke test couvre le démarrage réel et les réponses HTTP, tandis que les interactions UI sont couvertes par les tests de composants. Un E2E navigateur pourra être ajouté lorsque les parcours critiques seront stabilisés, sans alourdir inutilement la CI du prototype.
 
@@ -589,7 +629,7 @@ flowchart LR
     Push["Push / Pull Request"] --> CI["CI"]
     CI --> Backend["Python<br/>Ruff, mypy, unitaires, intégration, couverture"]
     CI --> Frontend["React<br/>ESLint, unitaires, composants, build"]
-    CI --> DockerCheck["Smoke test Docker<br/>API health + frontend"]
+    CI --> DockerCheck["Smoke test Docker<br/>app + Grafana/Prometheus/Loki/Tempo"]
 
     Main["Push main ou tag vX.Y.Z"] --> Publish["Publication GHCR"]
     Publish --> BackendImage["agentique-lab-backend"]
@@ -666,7 +706,7 @@ Ces limites sont volontaires pour garder un prototype lisible. Chaque module doc
 - Transport WebRTC et audio streaming serveur.
 - ASR/TTS interchangeables, VAD et barge-in mesurés.
 - Persistance des sessions et reprise après déconnexion.
-- File distribuée, priorités, quotas et observabilité OpenTelemetry.
+- File distribuée, priorités et quotas.
 
 ### 3. RAG et MCP
 
@@ -704,6 +744,7 @@ Lisez [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUC
 - [RAG](docs/modules/rag.md)
 - [Outils de type MCP](docs/modules/outils-mcp.md)
 - [LLM et Mistral](docs/modules/llm-mistral.md)
+- [Observabilité Grafana/Prometheus/Loki/Tempo](docs/modules/observabilite.md)
 - [CI/CD](docs/modules/ci-cd.md)
 - [Exemples](examples/README.md)
 

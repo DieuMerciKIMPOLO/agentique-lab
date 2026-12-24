@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api import documents, incidents, system, tasks, tools, websocket
 from .config import Settings
+from .middleware import ObservabilityMiddleware
 from .state import build_container
 
 
@@ -26,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.container = container
+    app.add_middleware(ObservabilityMiddleware, observability=container.observability)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(container.settings.cors_origins),

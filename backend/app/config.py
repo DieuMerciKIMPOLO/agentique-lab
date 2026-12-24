@@ -15,6 +15,11 @@ class Settings:
     mistral_model: str = "mistral-small-latest"
     mistral_base_url: str = "https://api.mistral.ai/v1"
     mistral_timeout_seconds: float = 20.0
+    log_level: str = "INFO"
+    log_format: str = "json"
+    otel_enabled: bool = False
+    otel_exporter: str = "console"
+    otel_endpoint: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -28,6 +33,11 @@ class Settings:
             mistral_model=os.getenv("MISTRAL_MODEL", "mistral-small-latest"),
             mistral_base_url=os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1").rstrip("/"),
             mistral_timeout_seconds=float(os.getenv("MISTRAL_TIMEOUT_SECONDS", "20")),
+            log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper(),
+            log_format=os.getenv("LOG_FORMAT", "json").strip().lower(),
+            otel_enabled=os.getenv("OTEL_ENABLED", "false").strip().lower() in {"1", "true", "yes"},
+            otel_exporter=os.getenv("OTEL_EXPORTER", "console").strip().lower(),
+            otel_endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT") or None,
         )
 
     @property

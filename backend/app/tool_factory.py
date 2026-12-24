@@ -2,14 +2,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from .observability import Observability
 from .rag import RagIndex
 from .services.incident_service import IncidentService
 from .store import Store
 from .tools import ToolDefinition, ToolRegistry
 
 
-def build_tool_registry(store: Store, rag: RagIndex, incidents: IncidentService) -> ToolRegistry:
-    registry = ToolRegistry()
+def build_tool_registry(
+    store: Store, rag: RagIndex, incidents: IncidentService, observability: Observability | None = None
+) -> ToolRegistry:
+    registry = ToolRegistry(observability)
 
     registry.register(
         ToolDefinition(

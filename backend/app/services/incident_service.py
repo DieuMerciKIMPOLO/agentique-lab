@@ -4,18 +4,25 @@ from typing import Any
 
 from ..incidents import analyze_incident
 from ..llm import LlmService
+from ..observability import Observability
 from ..store import Store, new_id, now_iso
 
 
 class IncidentService:
     """Crée et enrichit les diagnostics, sans jamais appliquer de correctif."""
 
-    def __init__(self, store: Store, llm: LlmService) -> None:
+    def __init__(self, store: Store, llm: LlmService, observability: Observability | None = None) -> None:
         self.store = store
         self.llm = llm
+        self.observability = observability
 
     def create(self, title: str, logs: str) -> dict[str, Any]:
-        incident = {"id": new_id("incident"), "created_at": now_iso(), **analyze_incident(title, logs)}
+        if self.observability:
+            with self.observability.tracer.span("incident.analyze"):
+                analyzed = analyze_incident(title, logs)
+        else:
+            analyzed = analyze_incident(title, logs)
+        incident = {"id": new_id("incident"), "created_at": now_iso(), **analyzed}
         self.store.incidents[incident["id"]] = incident
         return incident
 

@@ -33,6 +33,13 @@ describe('service API', () => {
     await expect(api.health()).rejects.toThrow('Approbation requise');
   });
 
+  it('récupère le snapshot d’observabilité', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ http: { requests: 1 } }) }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(api.observability()).resolves.toEqual({ http: { requests: 1 } });
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8000/api/observability');
+  });
+
   it('encode les paramètres de session', async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => [] }));
     vi.stubGlobal('fetch', fetchMock);

@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import Architecture from './components/Architecture.jsx';
 import EventLog from './components/EventLog.jsx';
 import IncidentPanel from './components/IncidentPanel.jsx';
+import ObservabilityPanel from './components/ObservabilityPanel.jsx';
 import RagPanel from './components/RagPanel.jsx';
 import TasksPanel from './components/TasksPanel.jsx';
 import ToolsPanel from './components/ToolsPanel.jsx';
@@ -10,7 +11,7 @@ import { useLabData } from './hooks/useLabData.js';
 
 export default function App() {
   const {
-    session, health, tasks, events, tools, documents, examples,
+    session, health, tasks, events, tools, documents, examples, observability,
     error, loading, refresh, setError,
   } = useLabData();
 
@@ -55,6 +56,7 @@ export default function App() {
         <IncidentPanel session={session} examples={examples} onActivity={onActivity} setError={setError} />
         <RagPanel documents={documents} onActivity={onActivity} setError={setError} />
       </div>
+      <ObservabilityPanel data={observability} />
       <ToolsPanel tools={tools} session={session} onActivity={onActivity} setError={setError} />
       <EventLog events={events} />
       <footer>
