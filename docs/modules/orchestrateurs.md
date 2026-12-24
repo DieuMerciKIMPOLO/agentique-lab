@@ -49,8 +49,12 @@ dans `backend/app/handlers.py`, notamment :
 
 ### Ce qu’il fait déjà
 
-- file en mémoire `asyncio.Queue` ;
+- file derrière le port `TaskQueue` : mémoire mono-processus par défaut,
+  Redis partagée entre processus depuis la v0.5.0 (réservation atomique,
+  voir [Montée en charge](montee-en-charge.md)) ;
 - workers asynchrones dans le même processus que FastAPI ;
+- quotas par organisation : file d'attente maximale (HTTP 429) et
+  concurrence maximale (v0.5.0) ;
 - statuts explicites : `queued`, `running`, `completed`, `failed`,
   `cancelled` ;
 - progression et messages publiés en événements ;

@@ -2,46 +2,17 @@ from __future__ import annotations
 
 import math
 import re
-import unicodedata
 from collections import Counter
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .store import new_id, now_iso
+from .tokenization import tokenize
 
-STOP_WORDS = {
-    "avec",
-    "dans",
-    "des",
-    "du",
-    "de",
-    "la",
-    "le",
-    "les",
-    "un",
-    "une",
-    "et",
-    "à",
-    "au",
-    "aux",
-    "pour",
-    "par",
-    "sur",
-    "est",
-    "sont",
-    "qui",
-    "que",
-    "quoi",
-    "comment",
-    "the",
-    "and",
-    "for",
-}
+if TYPE_CHECKING:
+    from .embeddings import Embedder
+    from .vector_store import VectorStore
 
-
-def tokenize(text: str) -> list[str]:
-    normalized = unicodedata.normalize("NFKD", text.lower())
-    ascii_text = "".join(char for char in normalized if not unicodedata.combining(char))
-    return [token for token in re.findall(r"[a-z0-9_]{2,}", ascii_text) if token not in STOP_WORDS]
+__all__ = ["RagIndex", "chunk_text", "tokenize"]
 
 
 def chunk_text(text: str, size: int = 750, overlap: int = 120) -> list[str]:
@@ -63,17 +34,47 @@ def chunk_text(text: str, size: int = 750, overlap: int = 120) -> list[str]:
     return [chunk for chunk in chunks if chunk]
 
 
-class RagIndex:
-    """Index TF-IDF local, sans service externe.
+def _visible(chunk: dict[str, Any], organization_id: str | None) -> bool:
+    """Isolation par organisation au niveau du fragment : un fragment sans
+    organisation (démonstration) est visible de tous ; sinon, seule son
+    organisation le voit. `organization_id=None` désactive le filtrage."""
+    if organization_id is None:
+        return True
+    chunk_org = chunk.get("organization_id")
+    return chunk_org is None or chunk_org == organization_id
 
-    Il sert de base pédagogique et testable. Une évolution naturelle consiste
-    à remplacer cette classe par des embeddings + une base vectorielle tout en
-    conservant le même contrat de citations.
+
+class RagIndex:
+    """Index RAG hybride : TF-IDF lexical + embeddings/vector store.
+
+    Chaque fragment est indexé deux fois : en TF-IDF (score lexical) et en
+    vecteur dense via le port `Embedder`/`VectorStore` (défaut local :
+    embedding par hachage, magasin mémoire). Le score final combine les
+    deux : `alpha * lexical + (1 - alpha) * vectoriel`. Le contrat de
+    citations (titre, source, extrait, identifiants) est inchangé ; les
+    scores détaillés sont exposés à titre de diagnostic.
     """
 
-    def __init__(self, seed: bool = True) -> None:
+    def __init__(
+        self,
+        seed: bool = True,
+        embedder: Embedder | None = None,
+        vector_store: VectorStore | None = None,
+        hybrid_alpha: float = 0.5,
+    ) -> None:
+        if embedder is None or vector_store is None:
+            from .embeddings import HashingEmbedder
+            from .vector_store import MemoryVectorStore
+
+            embedder = embedder or HashingEmbedder()
+            vector_store = vector_store or MemoryVectorStore()
+        self.embedder = embedder
+        self.vector_store = vector_store
+        self.hybrid_alpha = min(1.0, max(0.0, hybrid_alpha))
         self.documents: dict[str, dict[str, Any]] = {}
         self.chunks: list[dict[str, Any]] = []
+        # Incrémenté à chaque ajout : sert de version d'invalidation du cache.
+        self.version = 0
         if seed:
             self.add_document(
                 "Architecture d'un harness d'agent",
@@ -98,7 +99,7 @@ class RagIndex:
                 "documentation de démonstration",
             )
 
-    def add_document(self, title: str, content: str, source: str) -> dict[str, Any]:
+    def add_document(self, title: str, content: str, source: str, organization_id: str | None = None) -> dict[str, Any]:
         document: dict[str, Any] = {
             "id": new_id("doc"),
             "title": title,
@@ -106,30 +107,35 @@ class RagIndex:
             "created_at": now_iso(),
             "chunk_count": 0,
         }
+        if organization_id is not None:
+            document["organization_id"] = organization_id
         chunks = chunk_text(content)
         document["chunk_count"] = len(chunks)
         self.documents[document["id"]] = document
         for index, text in enumerate(chunks):
             tokens = tokenize(f"{title} {text}")
-            self.chunks.append(
-                {
-                    "id": f"{document['id']}:chunk-{index + 1}",
-                    "document_id": document["id"],
-                    "title": title,
-                    "source": source,
-                    "text": text,
-                    "tokens": Counter(tokens),
-                }
-            )
+            chunk: dict[str, Any] = {
+                "id": f"{document['id']}:chunk-{index + 1}",
+                "document_id": document["id"],
+                "title": title,
+                "source": source,
+                "text": text,
+                "tokens": Counter(tokens),
+            }
+            if organization_id is not None:
+                chunk["organization_id"] = organization_id
+            self.chunks.append(chunk)
+            self.vector_store.upsert(chunk["id"], self.embedder.embed(f"{title} {text}"), organization_id)
+        self.version += 1
         return document
 
     def list_documents(self) -> list[dict[str, Any]]:
         return list(self.documents.values())
 
-    def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
+    def _lexical_scores(self, query: str, candidates: list[dict[str, Any]]) -> dict[str, float]:
         query_tokens = Counter(tokenize(query))
-        if not query_tokens or not self.chunks:
-            return []
+        if not query_tokens or not candidates:
+            return {}
         document_frequency: Counter[str] = Counter()
         for chunk in self.chunks:
             document_frequency.update(set(chunk["tokens"]))
@@ -143,12 +149,35 @@ class RagIndex:
 
         query_vector = vector(query_tokens)
         query_norm = math.sqrt(sum(value * value for value in query_vector.values())) or 1.0
-        results: list[dict[str, Any]] = []
-        for chunk in self.chunks:
+        scores: dict[str, float] = {}
+        for chunk in candidates:
             chunk_vector = vector(chunk["tokens"])
             dot = sum(query_vector[token] * chunk_vector.get(token, 0.0) for token in query_vector)
             chunk_norm = math.sqrt(sum(value * value for value in chunk_vector.values())) or 1.0
             score = dot / (query_norm * chunk_norm)
+            if score > 0:
+                scores[chunk["id"]] = score
+        return scores
+
+    def search(self, query: str, limit: int = 5, organization_id: str | None = None) -> list[dict[str, Any]]:
+        candidates = [chunk for chunk in self.chunks if _visible(chunk, organization_id)]
+        if not candidates:
+            return []
+        lexical = self._lexical_scores(query, candidates)
+        vector_scores = dict(
+            self.vector_store.search(
+                self.embedder.embed(query),
+                limit=max(limit * 4, 50),
+                organization_id=organization_id,
+            )
+        )
+        by_id = {chunk["id"]: chunk for chunk in candidates}
+        results: list[dict[str, Any]] = []
+        for chunk_id in set(lexical) | (set(vector_scores) & set(by_id)):
+            chunk = by_id[chunk_id]
+            lexical_score = lexical.get(chunk_id, 0.0)
+            vector_score = vector_scores.get(chunk_id, 0.0)
+            score = self.hybrid_alpha * lexical_score + (1 - self.hybrid_alpha) * vector_score
             if score > 0:
                 results.append(
                     {
@@ -158,6 +187,8 @@ class RagIndex:
                         "source": chunk["source"],
                         "excerpt": chunk["text"],
                         "score": round(float(score), 4),
+                        "lexical_score": round(float(lexical_score), 4),
+                        "vector_score": round(float(vector_score), 4),
                     }
                 )
         return sorted(results, key=lambda item: item["score"], reverse=True)[:limit]

@@ -12,7 +12,7 @@
 2. **un harness d'agent vocal** qui sépare la conversation temps réel des tâches longues asynchrones ;
 3. **une boîte à outils RAG et outils de type MCP** avec citations, permissions et approbation humaine.
 
-Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM. La branche v0.3.0 ajoute aussi un adaptateur **Mistral Workflows** pour le workflow d'incident avec validation humaine, avec repli local explicite. Depuis la v0.4.0, l'état peut être **persisté** (PostgreSQL en Docker, SQLite en local) et l'API supporte une **authentification multi-utilisateur** avec rôles et organisations isolées — voir [Persistance et authentification](docs/modules/persistance-auth.md). Sans configuration, le mode mémoire et sans mot de passe de la démonstration reste le comportement par défaut.
+Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM. La branche v0.3.0 ajoute aussi un adaptateur **Mistral Workflows** pour le workflow d'incident avec validation humaine, avec repli local explicite. Depuis la v0.4.0, l'état peut être **persisté** (PostgreSQL en Docker, SQLite en local) et l'API supporte une **authentification multi-utilisateur** avec rôles et organisations isolées — voir [Persistance et authentification](docs/modules/persistance-auth.md). La v0.5.0 ajoute la **montée en charge** : file de tâches Redis partagée entre workers, quotas par organisation, cache et RAG hybride (TF-IDF + embeddings) filtré par organisation — voir [Montée en charge](docs/modules/montee-en-charge.md). Sans configuration, le mode mémoire et sans mot de passe de la démonstration reste le comportement par défaut.
 
 > Ce prototype décrit et implémente une architecture générale et pédagogique. Il ne reproduit pas l'implémentation interne de Muse, Meta ou d'un autre produit propriétaire.
 
@@ -722,17 +722,17 @@ Dependabot surveille pip, npm, GitHub Actions et les images Docker de base.
 - Audit des sessions, tâches, incidents et invocations d'outils.
 - Conteneurs backend et frontend séparés ; backend exécuté en utilisateur non-root.
 
-Ce prototype n'a pas encore d'authentification multi-utilisateur ni de persistance. Ne l'exposez pas publiquement tel quel. Voir [SECURITY.md](SECURITY.md).
+L'authentification multi-utilisateur et la persistance existent depuis la v0.4.0, mais les valeurs par défaut restent des fictions de développement (secret JWT, mots de passe d'amorçage) : ne l'exposez pas publiquement sans les remplacer. Voir [SECURITY.md](SECURITY.md).
 
 ## Limites actuelles
 
-- État en mémoire : sessions, tâches, incidents, documents ajoutés et audit disparaissent au redémarrage.
-- Un seul processus backend ; la file `asyncio` n'est pas distribuée.
-- RAG TF-IDF lexical, sans embeddings sémantiques.
+- Sans configuration, l'état reste en mémoire (sessions, tâches, incidents, documents, audit) et disparaît au redémarrage ; la persistance PostgreSQL/SQLite est optionnelle.
+- La file de tâches est distribuée via Redis (v0.5.0), mais une tâche interrompue par la mort de son processus n'est pas reprise automatiquement.
+- RAG hybride local : l'embedding par défaut (hachage) reste lexical ; les adaptateurs vectoriels externes (pgvector, Qdrant) sont documentés, non livrés.
 - Voix navigateur dépendante de Web Speech API ; pas de WebRTC, ASR/TTS serveur ni diarisation.
 - Registre d'outils inspiré MCP, pas encore serveur MCP officiel.
 - Diagnostic d'incident fondé sur des signatures connues ; Mistral enrichit mais ne remplace pas l'investigation.
-- Aucune authentification, autorisation par utilisateur, quota ou facturation.
+- Authentification, rôles et quotas par organisation présents ; pas de facturation ni de récupération de mot de passe.
 - L'approbation d'un correctif change son état ; elle n'applique aucun changement externe.
 
 Ces limites sont volontaires pour garder un prototype lisible. Chaque module documente sa voie d'évolution.
@@ -775,7 +775,7 @@ Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une
 - **v0.3.0** — intégration Mistral Workflows, publiée ;
 - **v0.3.1** — validation Mistral Workflows réelle (déploiement et exécution vérifiés), publiée ;
 - **v0.4.0** — persistance PostgreSQL/SQLite, Redis, authentification multi-utilisateur, rôles et isolation par organisation, publiée ;
-- **v0.5.0** — RAG avancé et MCP officiel, prévue ;
+- **v0.5.0** — montée en charge : file de tâches Redis à réservation et workers horizontaux, quotas et backpressure par organisation, cache RAG et outils, RAG hybride embeddings + vector store filtré par organisation, publiée ;
 - **v0.6.0** — durcissement et déploiement, prévue ;
 - **v0.7.0** — templates et générateur de projet à briques optionnelles, prévue ;
 - **v1.0.0** — production stable, prévue.
@@ -808,6 +808,8 @@ Lisez [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUC
 - [Outils de type MCP](docs/modules/outils-mcp.md)
 - [LLM et Mistral](docs/modules/llm-mistral.md)
 - [Mistral Workflows](docs/modules/mistral-workflows.md)
+- [Persistance et authentification](docs/modules/persistance-auth.md)
+- [Montée en charge](docs/modules/montee-en-charge.md)
 - [Observabilité Grafana/Prometheus/Loki/Tempo](docs/modules/observabilite.md)
 - [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](docs/modules/orchestrateurs.md)
 - [CI/CD](docs/modules/ci-cd.md)

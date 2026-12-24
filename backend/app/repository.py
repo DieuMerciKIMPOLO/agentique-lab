@@ -134,6 +134,12 @@ class Repository:
             ).all()
             return [dict(row.data) for row in rows]
 
+    def get_task(self, task_id: str) -> dict[str, Any] | None:
+        """Une tâche par identifiant, toutes organisations (workers partagés)."""
+        with self._sessions() as session:
+            row = session.get(TaskRow, task_id)
+            return dict(row.data) if row is not None else None
+
     def append_event(self, record: dict[str, Any]) -> None:
         with self._sessions() as session:
             session.add(

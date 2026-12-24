@@ -35,6 +35,17 @@ class Settings:
     bootstrap_admin_email: str | None = None
     bootstrap_admin_password: str | None = None
     bootstrap_organization: str = "Organisation par défaut"
+    # Montée en charge (v0.5.0). La file passe par Redis dès que REDIS_URL
+    # est configurée (repli mémoire sinon). Quotas par organisation :
+    # 0 = illimité. Le cache couvre recherches RAG et outils en lecture.
+    quota_max_queued_per_org: int = 100
+    quota_max_concurrent_per_org: int = 10
+    cache_enabled: bool = True
+    cache_ttl_seconds: int = 120
+    embedding_provider: str = "local"
+    embedding_dimension: int = 256
+    vector_store: str = "memory"
+    rag_hybrid_alpha: float = 0.5
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -68,6 +79,14 @@ class Settings:
             bootstrap_admin_email=os.getenv("BOOTSTRAP_ADMIN_EMAIL") or None,
             bootstrap_admin_password=os.getenv("BOOTSTRAP_ADMIN_PASSWORD") or None,
             bootstrap_organization=os.getenv("BOOTSTRAP_ORGANIZATION", "Organisation par défaut"),
+            quota_max_queued_per_org=max(0, int(os.getenv("QUOTA_MAX_QUEUED_PER_ORG", "100"))),
+            quota_max_concurrent_per_org=max(0, int(os.getenv("QUOTA_MAX_CONCURRENT_PER_ORG", "10"))),
+            cache_enabled=os.getenv("CACHE_ENABLED", "true").strip().lower() in {"1", "true", "yes"},
+            cache_ttl_seconds=max(1, int(os.getenv("CACHE_TTL_SECONDS", "120"))),
+            embedding_provider=os.getenv("EMBEDDING_PROVIDER", "local").strip().lower(),
+            embedding_dimension=max(16, int(os.getenv("EMBEDDING_DIMENSION", "256"))),
+            vector_store=os.getenv("VECTOR_STORE", "memory").strip().lower(),
+            rag_hybrid_alpha=min(1.0, max(0.0, float(os.getenv("RAG_HYBRID_ALPHA", "0.5")))),
         )
 
     @property

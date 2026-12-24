@@ -90,11 +90,13 @@ endpoints métier ; `/api/health`, `/metrics`, `/api/observability` et
 ## Limites connues
 
 - Le WebSocket vocal n'exige pas encore de jeton (à durcir en v0.6.0).
-- L'index RAG TF-IDF reste mono-processus : les documents persistés sont
-  réindexés au démarrage ; la recherche n'est pas encore filtrée par
-  organisation au niveau des fragments (les listes de documents, oui).
-- Les événements émis par les workers en arrière-plan sont rattachés au
-  tenant local ; la propagation complète du tenant dans les tâches
-  asynchrones fait partie de la montée en charge (v0.5.0).
+- L'index RAG reste mono-processus : les documents persistés sont
+  réindexés au démarrage. Depuis la v0.5.0, la recherche est hybride
+  (TF-IDF + embeddings) et **filtrée par organisation au niveau des
+  fragments** ; les adaptateurs vectoriels externes (pgvector, Qdrant)
+  sont documentés mais non livrés.
+- Depuis la v0.5.0, le tenant est **propagé dans les tâches
+  asynchrones** : les événements et l'audit des workers portent
+  l'organisation de la tâche exécutée.
 - Pas de récupération de mot de passe ni de vérification d'e-mail :
   périmètre volontairement limité pour cette release.

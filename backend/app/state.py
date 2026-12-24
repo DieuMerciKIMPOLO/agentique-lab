@@ -10,6 +10,7 @@ from .auth import AuthService
 from .cache import MemoryCache, RedisCache, build_cache
 from .config import Settings
 from .db import build_engine
+from .embeddings import build_embedder
 from .handlers import build_handlers
 from .llm import LlmService
 from .observability import Observability
@@ -21,8 +22,10 @@ from .services.incident_workflow_service import IncidentWorkflowService
 from .services.rag_service import RagService
 from .services.voice_service import VoiceService
 from .store import Store
+from .task_queue import TaskQueue, build_task_queue
 from .tool_factory import build_tool_registry
 from .tools import ToolRegistry
+from .vector_store import build_vector_store
 
 
 @dataclass
@@ -40,6 +43,7 @@ class Container:
     orchestrator: Orchestrator
     tools: ToolRegistry
     observability: Observability
+    task_queue: TaskQueue
     websocket_connections: int = 0
     repository: Repository | None = None
     auth: AuthService | None = None
@@ -93,7 +97,13 @@ def build_container(settings: Settings | None = None) -> Container:
     if settings.database_url:
         repository = _build_repository(settings.database_url)
     store = Store(repository)
-    rag_index = RagIndex(seed=True)
+    cache = build_cache(settings.redis_url)
+    rag_index = RagIndex(
+        seed=True,
+        embedder=build_embedder(settings.embedding_provider, settings.embedding_dimension),
+        vector_store=build_vector_store(settings.vector_store),
+        hybrid_alpha=settings.rag_hybrid_alpha,
+    )
     if repository is not None:
         # Reprise après redémarrage : l'état et les documents persistent.
         store.load_all_persisted()
@@ -103,14 +113,35 @@ def build_container(settings: Settings | None = None) -> Container:
     llm = LlmService(settings, observability=observability)
     incidents = IncidentService(store, llm, observability)
     incident_workflows = IncidentWorkflowService(settings, store, incidents, observability=observability)
-    rag = RagService(rag_index, llm, observability)
-    voice = VoiceService(settings, llm)
-    orchestrator = Orchestrator(
-        store, build_handlers(incidents, rag), worker_count=settings.worker_count, observability=observability
+    rag = RagService(
+        rag_index,
+        llm,
+        observability,
+        cache=cache,
+        cache_enabled=settings.cache_enabled,
+        cache_ttl_seconds=settings.cache_ttl_seconds,
     )
-    tools = build_tool_registry(store, rag_index, incidents, observability)
+    voice = VoiceService(settings, llm)
+    task_queue = build_task_queue(settings.redis_url)
+    orchestrator = Orchestrator(
+        store,
+        build_handlers(incidents, rag),
+        worker_count=settings.worker_count,
+        observability=observability,
+        queue=task_queue,
+        quota_max_queued_per_org=settings.quota_max_queued_per_org,
+        quota_max_concurrent_per_org=settings.quota_max_concurrent_per_org,
+    )
+    tools = build_tool_registry(
+        store,
+        rag,
+        incidents,
+        observability,
+        cache=cache,
+        cache_enabled=settings.cache_enabled,
+        cache_ttl_seconds=settings.cache_ttl_seconds,
+    )
     auth = AuthService(repository, settings.jwt_secret, settings.jwt_expire_minutes)
-    cache = build_cache(settings.redis_url)
     return Container(
         settings,
         store,
@@ -123,6 +154,7 @@ def build_container(settings: Settings | None = None) -> Container:
         orchestrator,
         tools,
         observability,
+        task_queue=task_queue,
         repository=repository,
         auth=auth,
         cache=cache,
@@ -132,8 +164,8 @@ def build_container(settings: Settings | None = None) -> Container:
 def _load_persisted_documents(repository: Repository, rag_index: RagIndex) -> None:
     """Réindexe les documents RAG persistés, toutes organisations confondues.
 
-    L'isolation est appliquée à la lecture API (filtrage par organisation) ;
-    l'index TF-IDF reste un index de démonstration mono-processus.
+    Chaque document est réindexé avec son organisation : la recherche
+    filtre ensuite les fragments par organisation (v0.5.0).
     """
     from sqlalchemy import select
 
@@ -146,7 +178,9 @@ def _load_persisted_documents(repository: Repository, rag_index: RagIndex) -> No
         for document in repository.list_documents(organization_id):
             if document["id"] in known:
                 continue
-            added = rag_index.add_document(document["title"], document["content"], document["source"])
+            added = rag_index.add_document(
+                document["title"], document["content"], document["source"], organization_id=organization_id
+            )
             # Conserver l'identifiant persisté pour la cohérence des citations.
             rag_index.documents[document["id"]] = rag_index.documents.pop(added["id"])
             rag_index.documents[document["id"]]["id"] = document["id"]

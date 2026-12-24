@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 
 from ..models import TaskCreate
+from ..orchestrator import QuotaExceeded
 from .dependencies import ContainerDep, CurrentUser, visible
 
 router = APIRouter(prefix="/api/tasks", tags=["tâches"])
@@ -12,13 +13,21 @@ router = APIRouter(prefix="/api/tasks", tags=["tâches"])
 
 @router.post("", status_code=202)
 async def create_task(payload: TaskCreate, container: ContainerDep, user: CurrentUser) -> dict[str, Any]:
-    task = await container.orchestrator.create_task(
-        payload.type,
-        payload.payload,
-        session_id=payload.session_id,
-        max_retries=payload.max_retries,
-        timeout_seconds=payload.timeout_seconds or container.settings.task_timeout_seconds,
-    )
+    try:
+        task = await container.orchestrator.create_task(
+            payload.type,
+            payload.payload,
+            session_id=payload.session_id,
+            max_retries=payload.max_retries,
+            timeout_seconds=payload.timeout_seconds or container.settings.task_timeout_seconds,
+        )
+    except QuotaExceeded as exc:
+        # Backpressure explicite : le client peut réessayer plus tard.
+        raise HTTPException(
+            status_code=429,
+            detail=f"{exc} (limite: {exc.limit}, en attente: {exc.current})",
+            headers={"Retry-After": "5"},
+        ) from exc
     return container.orchestrator.public_task(task)
 
 

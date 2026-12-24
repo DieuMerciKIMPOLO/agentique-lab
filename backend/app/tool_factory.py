@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .observability import Observability
 from .rag import RagIndex
@@ -8,11 +8,23 @@ from .services.incident_service import IncidentService
 from .store import Store
 from .tools import ToolDefinition, ToolRegistry
 
+if TYPE_CHECKING:
+    from .cache import MemoryCache, RedisCache
+    from .services.rag_service import RagService
+
 
 def build_tool_registry(
-    store: Store, rag: RagIndex, incidents: IncidentService, observability: Observability | None = None
+    store: Store,
+    rag: RagIndex | RagService,
+    incidents: IncidentService,
+    observability: Observability | None = None,
+    cache: MemoryCache | RedisCache | None = None,
+    cache_enabled: bool = True,
+    cache_ttl_seconds: int = 120,
 ) -> ToolRegistry:
-    registry = ToolRegistry(observability)
+    registry = ToolRegistry(
+        observability, cache=cache, cache_enabled=cache_enabled, cache_ttl_seconds=cache_ttl_seconds
+    )
 
     registry.register(
         ToolDefinition(

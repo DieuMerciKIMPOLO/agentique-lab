@@ -18,7 +18,11 @@ async def list_documents(container: ContainerDep, user: CurrentUser) -> list[dic
 
 @router.post("/api/documents", status_code=201)
 async def add_document(payload: DocumentCreate, container: ContainerDep, user: CurrentUser) -> dict[str, Any]:
-    document = stamp(container.rag_index.add_document(payload.title, payload.content, payload.source))
+    document = stamp(
+        container.rag_index.add_document(
+            payload.title, payload.content, payload.source, organization_id=user["organization_id"]
+        )
+    )
     if container.repository is not None:
         container.repository.save_document(document, payload.content)
     container.store.audit_log("document.added", {"document_id": document["id"]})

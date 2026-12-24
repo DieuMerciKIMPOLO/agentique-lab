@@ -8,6 +8,7 @@
 - [LLM et Mistral](modules/llm-mistral.md)
 - [Mistral Workflows](modules/mistral-workflows.md)
 - [Persistance et authentification](modules/persistance-auth.md)
+- [Montée en charge](modules/montee-en-charge.md)
 - [Observabilité](modules/observabilite.md)
 - [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](modules/orchestrateurs.md)
 - [CI/CD](modules/ci-cd.md)

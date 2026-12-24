@@ -15,6 +15,33 @@ Voir le [processus de release](docs/processus-release.md) et les [décisions d'a
 
 ## [Non publié]
 
+## [0.5.0] — 2026-12-24
+
+Branche : `release/v0.5.0`. Montée en charge : file distribuée, quotas, cache et RAG hybride.
+
+### Ajouté
+
+- File de tâches distribuée derrière le port `TaskQueue` : adaptateur mémoire par défaut, adaptateur Redis dès que `REDIS_URL` est définie. Réservation atomique par `BLMOVE` vers une liste de traitement par worker (aucun double traitement), `ack`/`requeue` explicites, profondeur exposée en métrique. Workers horizontaux : plusieurs processus backend peuvent partager la file et la base, une tâche absente de la mémoire locale est rechargée depuis la base.
+- Quotas par organisation : `QUOTA_MAX_QUEUED_PER_ORG` (défaut 100, rejet HTTP 429 explicite avec `Retry-After` à la soumission) et `QUOTA_MAX_CONCURRENT_PER_ORG` (défaut 10, la tâche repart en file tant que le quota est atteint) ; compteurs Prometheus `agentique_task_quota_rejections_total` et section `runtime.quotas` du snapshot d'observabilité. 0 = illimité.
+- Propagation du tenant dans les workers : événements et audit portent l'organisation et l'utilisateur de la tâche exécutée, quel que soit le processus exécutant.
+- Cache des recherches RAG et des résultats d'outils en lecture (Redis ou mémoire) : clé de recherche versionnée par l'index (invalidation naturelle à l'ajout de document), invalidation par préfixe pour les outils, TTL `CACHE_TTL_SECONDS`, désactivation par `CACHE_ENABLED=false`, métriques `agentique_cache_total`.
+- RAG hybride : ports `Embedder` et `VectorStore`, adaptateur d'embedding local déterministe par hachage (aucune dépendance externe) et magasin vectoriel mémoire ; score combiné `RAG_HYBRID_ALPHA * lexical + (1 - alpha) * vectoriel` (défaut 0,5), scores détaillés exposés dans les résultats ; adaptateurs pgvector et Qdrant documentés contre le même port. Tokenisation extraite dans `app/tokenization.py`.
+- Filtrage des fragments RAG par organisation (API, outils et tâches), fermant une limite connue de la v0.4.0.
+- Test de charge reproductible : test d'intégration (40 tâches, 4 workers, débit et latences mesurés) et script autonome `scripts/load-test.py` contre un serveur réel, avec cible documentée.
+- Documentation : module « Montée en charge », ADR-0006, module RAG réécrit ; `GET /api/health` expose le backend de file (`queue`) et la version 0.5.0.
+
+### Validation
+
+- Nouveaux tests : file mémoire et file Redis (réservation exclusive entre workers, `BLMOVE` vérifié aussi contre un faux serveur Redis complet), quotas (rejet à la soumission, sérialisation par la concurrence, organisations indépendantes), propagation du tenant dans les événements des workers, embeddings (déterminisme, proximité), magasin vectoriel (filtrage par organisation), recherche hybride et isolation des fragments entre organisations via l'API authentifiée, cache (hit, invalidation par version d'index, désactivation, outils en lecture seuls), rejet HTTP 429 via l'API, charge intégrée.
+- Charge réelle locale : 60 tâches de 0,2 s, 4 workers, file mémoire — 3,7 s au total (≈ 16 tâches/s), 0 échec, latence de soumission p50 22 ms.
+
+### Limites connues
+
+- Une tâche dont le processus meurt pendant le traitement reste dans la liste de traitement de son worker (visible dans Redis, rejouable manuellement) ; pas de reprise automatique des réservations expirées.
+- Les événements restent diffusés aux abonnés WebSocket du processus exécutant ; pas de diffusion inter-processus.
+- L'embedding local par hachage capture la proximité lexicale, pas la sémantique d'un modèle d'embeddings ; les adaptateurs pgvector/Qdrant sont documentés, non livrés.
+- WebSocket vocal sans jeton (durcissement prévu en v0.6.0) ; pas de récupération de mot de passe.
+
 ## [0.4.0] — 2026-12-24
 
 Branche : `release/v0.4.0`. Persistance et authentification multi-utilisateur.

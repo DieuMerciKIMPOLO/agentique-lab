@@ -32,6 +32,15 @@ class MemoryCache:
     def set(self, key: str, value: Any, ttl_seconds: int = 60) -> None:
         self._values[key] = (time.monotonic() + ttl_seconds, value)
 
+    def delete(self, key: str) -> None:
+        self._values.pop(key, None)
+
+    def delete_prefix(self, prefix: str) -> int:
+        keys = [key for key in self._values if key.startswith(prefix)]
+        for key in keys:
+            self._values.pop(key, None)
+        return len(keys)
+
     def acquire_lock(self, key: str, ttl_seconds: int = 30) -> bool:
         now = time.monotonic()
         if self._locks.get(key, 0) > now:
@@ -60,6 +69,15 @@ class RedisCache:
 
         self._client.setex(key, ttl_seconds, json.dumps(value))
 
+    def delete(self, key: str) -> None:
+        self._client.delete(key)
+
+    def delete_prefix(self, prefix: str) -> int:
+        keys = list(self._client.scan_iter(match=f"{prefix}*", count=200))
+        if keys:
+            self._client.delete(*keys)
+        return len(keys)
+
     def acquire_lock(self, key: str, ttl_seconds: int = 30) -> bool:
         return bool(self._client.set(f"lock:{key}", "1", nx=True, ex=ttl_seconds))
 
@@ -67,15 +85,22 @@ class RedisCache:
         self._client.delete(f"lock:{key}")
 
 
+def build_redis_client(redis_url: str) -> Any | None:
+    """Client Redis synchrone vérifié par un ping, ou None si injoignable."""
+    try:
+        import redis
+
+        client = redis.Redis.from_url(redis_url, socket_connect_timeout=2, decode_responses=True)
+        client.ping()
+        return client
+    except Exception:
+        return None
+
+
 def build_cache(redis_url: str | None) -> MemoryCache | RedisCache:
     if redis_url:
-        try:
-            import redis
-
-            client = redis.Redis.from_url(redis_url, socket_connect_timeout=2, decode_responses=True)
-            client.ping()
+        client = build_redis_client(redis_url)
+        if client is not None:
             return RedisCache(client)
-        except Exception:
-            # Redis indisponible : repli mémoire documenté, jamais d'échec fatal.
-            return MemoryCache()
+        # Redis indisponible : repli mémoire documenté, jamais d'échec fatal.
     return MemoryCache()

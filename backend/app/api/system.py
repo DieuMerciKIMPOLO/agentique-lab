@@ -16,10 +16,11 @@ async def health(container: ContainerDep) -> dict[str, Any]:
     return {
         "status": "ok",
         "service": container.settings.app_name,
-        "version": "0.4.0",
+        "version": "0.5.0",
         "llm": container.llm.status,
         "workflows": container.incident_workflows.status,
         "workers": container.settings.worker_count,
+        "queue": container.task_queue.name,
         "persistence": "database" if container.repository is not None else "memory",
         "cache": container.cache.name,
         "auth_required": container.settings.auth_required,
@@ -61,11 +62,13 @@ async def list_audit(container: ContainerDep, user: CurrentUser, limit: int = 10
 
 
 def _runtime(container: ContainerDep) -> dict[str, Any]:
-    runtime = {
+    runtime: dict[str, Any] = {
         "workers_configured": container.settings.worker_count,
         "workers_active": len(container.orchestrator.workers),
-        "queue_depth": container.orchestrator.queue.qsize(),
+        "queue_depth": container.orchestrator.queue.depth(),
+        "queue_backend": container.orchestrator.queue.name,
         "tasks_running": len(container.orchestrator.running),
+        "quotas": container.orchestrator.quota_snapshot(),
         "websocket_connections": container.websocket_connections,
         "sessions": len(container.store.sessions),
         "events": len(container.store.events),

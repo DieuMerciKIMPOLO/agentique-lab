@@ -8,10 +8,26 @@ from contextlib import nullcontext
 from typing import Any
 
 from .observability import Observability, bind_context, log_event
-from .store import Store, new_id, now_iso, stamp
+from .store import Store, current_tenant, new_id, now_iso, stamp
+from .task_queue import MemoryTaskQueue, TaskQueue
 
 ProgressCallback = Callable[[int, str], Awaitable[None]]
 Handler = Callable[[dict[str, Any], ProgressCallback], Awaitable[Any] | Any]
+
+
+class QuotaExceeded(Exception):
+    """Limite de tâches atteinte pour une organisation (backpressure).
+
+    Levée à la soumission quand la file d'attente de l'organisation est
+    pleine ; l'API la traduit en HTTP 429 explicite plutôt qu'en file
+    sans borne.
+    """
+
+    def __init__(self, organization_id: str, limit: int, current: int) -> None:
+        super().__init__(f"Quota de tâches en attente atteint pour l'organisation {organization_id}: {current}/{limit}")
+        self.organization_id = organization_id
+        self.limit = limit
+        self.current = current
 
 
 class Orchestrator:
@@ -21,14 +37,21 @@ class Orchestrator:
         handlers: dict[str, Handler],
         worker_count: int = 2,
         observability: Observability | None = None,
+        queue: TaskQueue | None = None,
+        quota_max_queued_per_org: int = 0,
+        quota_max_concurrent_per_org: int = 0,
     ) -> None:
         self.store = store
         self.handlers = handlers
         self.worker_count = worker_count
         self.observability = observability
-        self.queue: asyncio.Queue[str] = asyncio.Queue()
+        self.queue: TaskQueue = queue or MemoryTaskQueue()
+        self.quota_max_queued_per_org = quota_max_queued_per_org
+        self.quota_max_concurrent_per_org = quota_max_concurrent_per_org
+        self.worker_id = new_id("worker")
         self.workers: list[asyncio.Task[None]] = []
         self.running: dict[str, asyncio.Task[Any]] = {}
+        self._org_running: dict[str, int] = {}
 
     async def start(self) -> None:
         if not self.workers:
@@ -43,6 +66,32 @@ class Orchestrator:
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
         self.workers.clear()
+
+    def _org_counts(self, organization_id: str) -> tuple[int, int]:
+        queued = running = 0
+        for task in self.store.tasks.values():
+            if (task.get("organization_id") or "local") != organization_id:
+                continue
+            if task["status"] == "queued":
+                queued += 1
+            elif task["status"] == "running":
+                running += 1
+        return queued, running
+
+    def quota_snapshot(self) -> dict[str, Any]:
+        """Limites configurées et compteurs par organisation (observabilité)."""
+        organizations: dict[str, dict[str, int]] = {}
+        for task in self.store.tasks.values():
+            counts = organizations.setdefault(task.get("organization_id") or "local", {"queued": 0, "running": 0})
+            if task["status"] in counts:
+                counts[task["status"]] += 1
+        return {
+            "max_queued_per_org": self.quota_max_queued_per_org,
+            "max_concurrent_per_org": self.quota_max_concurrent_per_org,
+            "queue_backend": self.queue.name,
+            "queue_depth": self.queue.depth(),
+            "organizations": organizations,
+        }
 
     async def create_task(
         self,
@@ -74,6 +123,13 @@ class Orchestrator:
                 "updated_at": now_iso(),
             }
         )
+        if self.quota_max_queued_per_org > 0:
+            organization_id = task.get("organization_id") or "local"
+            queued, _ = self._org_counts(organization_id)
+            if queued >= self.quota_max_queued_per_org:
+                if self.observability:
+                    self.observability.metrics.inc("agentique_task_quota_rejections_total", {"limit": "queued"})
+                raise QuotaExceeded(organization_id, self.quota_max_queued_per_org, queued)
         self.store.tasks[task["id"]] = task
         self.store.sync_task(task)
         if self.observability:
@@ -85,7 +141,7 @@ class Orchestrator:
             correlation_id=task["correlation_id"],
             payload={"task": self.public_task(task)},
         )
-        await self.queue.put(task["id"])
+        await self.queue.enqueue(task["id"])
         return task
 
     @staticmethod
@@ -130,19 +186,78 @@ class Orchestrator:
             payload={"task": self.public_task(task)},
         )
 
-    async def _worker(self, _: int) -> None:
+    def _load_task(self, task_id: str) -> dict[str, Any] | None:
+        """Tâche locale, ou rechargée depuis la base (workers multi-processus)."""
+        task = self.store.tasks.get(task_id)
+        if task is None and self.store.repository is not None:
+            task = self.store.repository.get_task(task_id)
+            if task is not None:
+                self.store.tasks[task_id] = task
+        return task
+
+    def _acquire_org_slot(self, organization_id: str) -> bool:
+        # Aucun await entre le test et l'incrément : atomique dans la boucle.
+        if self.quota_max_concurrent_per_org <= 0:
+            return True
+        if self._org_running.get(organization_id, 0) >= self.quota_max_concurrent_per_org:
+            return False
+        self._org_running[organization_id] = self._org_running.get(organization_id, 0) + 1
+        return True
+
+    def _release_org_slot(self, organization_id: str) -> None:
+        remaining = self._org_running.get(organization_id, 0) - 1
+        if remaining > 0:
+            self._org_running[organization_id] = remaining
+        else:
+            self._org_running.pop(organization_id, None)
+
+    async def _worker(self, index: int) -> None:
+        name = f"{self.worker_id}-{index}"
         while True:
-            task_id = await self.queue.get()
+            task_id = await self.queue.claim(name)
+            if task_id is None:
+                continue
+            released = False
             try:
-                await self._run(task_id)
+                task = self._load_task(task_id)
+                if task is None:
+                    continue
+                organization_id = task.get("organization_id") or "local"
+                if task["status"] not in {"queued", "running"}:
+                    continue
+                if not self._acquire_org_slot(organization_id):
+                    # Quota de concurrence de l'organisation atteint :
+                    # la tâche repart en fin de file (backpressure douce).
+                    await self.queue.requeue(name, task_id)
+                    released = True
+                    if self.observability:
+                        self.observability.metrics.inc("agentique_task_quota_rejections_total", {"limit": "concurrent"})
+                    await asyncio.sleep(0.1)
+                    continue
+                try:
+                    await self._run(task_id)
+                finally:
+                    self._release_org_slot(organization_id)
             finally:
-                self.queue.task_done()
+                if not released:
+                    await self.queue.ack(name, task_id)
 
     async def _run(self, task_id: str) -> None:
         task = self.store.tasks[task_id]
         if task["status"] == "cancelled":
             return
+        # Propagation du tenant : les événements et l'audit émis par le
+        # worker portent l'organisation de la tâche, pas le tenant local
+        # du processus qui l'exécute.
+        tenant_token = current_tenant.set(
+            {"organization_id": task.get("organization_id") or "local", "user_id": task.get("user_id")}
+        )
+        try:
+            await self._run_as_tenant(task_id, task)
+        finally:
+            current_tenant.reset(tenant_token)
 
+    async def _run_as_tenant(self, task_id: str, task: dict[str, Any]) -> None:
         async def progress(value: int, message: str) -> None:
             task.update(progress=max(0, min(100, value)), message=message, updated_at=now_iso())
             await self._publish(task, "task.progress")

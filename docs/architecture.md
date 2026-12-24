@@ -28,7 +28,7 @@ flowchart TB
     end
     subgraph Harness["Harness"]
         Store["Store : sessions, événements, audit"]
-        Orchestrator["Orchestrateur : file, workers, retries"]
+        Orchestrator["Orchestrateur : file (mémoire/Redis), workers, quotas, retries"]
         Registry["Registre d'outils"]
     end
     subgraph Domain["Services métier"]
@@ -39,7 +39,7 @@ flowchart TB
     subgraph Adapters["Adaptateurs"]
         Local["LLM local"]
         Mistral["Mistral HTTP"]
-        Index["Index TF-IDF"]
+        Index["Index RAG hybride (TF-IDF + vecteurs)"]
     end
 
     React --> REST
@@ -146,7 +146,7 @@ flowchart TD
 ```mermaid
 flowchart LR
     Doc["Document texte ou Markdown"] --> Chunk["Découpage avec recouvrement"]
-    Chunk --> Index["Index TF-IDF local"]
+    Chunk --> Index["Index hybride local (TF-IDF + embeddings)"]
     Question["Question"] --> Search["Recherche"]
     Index --> Search
     Search --> Citations["Fragments, scores, provenance"]
