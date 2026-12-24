@@ -1,0 +1,712 @@
+# agentique-lab
+
+[![CI](https://github.com/DieuMerciKIMPOLO/agentique-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/DieuMerciKIMPOLO/agentique-lab/actions/workflows/ci.yml)
+[![Images Docker](https://github.com/DieuMerciKIMPOLO/agentique-lab/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/DieuMerciKIMPOLO/agentique-lab/actions/workflows/docker-publish.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-green.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](backend/pyproject.toml)
+[![React](https://img.shields.io/badge/React-18-61dafb.svg)](frontend/package.json)
+
+**agentique-lab** est un prototype open source, en français, qui réunit trois briques d'agentique dans une application démontrable de bout en bout :
+
+1. **un agent d'analyse d'incidents data** pour des logs PySpark/Spark et cloud ;
+2. **un harness d'agent vocal** qui sépare la conversation temps réel des tâches longues asynchrones ;
+3. **une boîte à outils RAG et outils de type MCP** avec citations, permissions et approbation humaine.
+
+Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Une intégration **Mistral AI optionnelle**, uniquement côté backend, permet ensuite de tester un vrai LLM pour enrichir un diagnostic, répondre dans le harness vocal ou synthétiser une réponse RAG sourcée.
+
+> Ce prototype décrit et implémente une architecture générale et pédagogique. Il ne reproduit pas l'implémentation interne de Muse, Meta ou d'un autre produit propriétaire.
+
+## Sommaire
+
+- [Vision](#vision)
+- [Fonctionnalités](#fonctionnalités)
+- [Architecture en un coup d'œil](#architecture-en-un-coup-dœil)
+- [Les deux boucles](#les-deux-boucles)
+- [Arborescence](#arborescence)
+- [Prérequis](#prérequis)
+- [Démarrage rapide avec Docker Compose](#démarrage-rapide-avec-docker-compose)
+- [Démarrage local sans Docker](#démarrage-local-sans-docker)
+- [Configurer Mistral AI](#configurer-mistral-ai)
+- [Variables d'environnement](#variables-denvironnement)
+- [Exemples d'utilisation](#exemples-dutilisation)
+- [API REST et WebSocket](#api-rest-et-websocket)
+- [Tests et qualité](#tests-et-qualité)
+- [CI/CD GitHub Actions](#cicd-github-actions)
+- [Sécurité](#sécurité)
+- [Limites actuelles](#limites-actuelles)
+- [Feuille de route](#feuille-de-route)
+- [Contribution](#contribution)
+- [Licence](#licence)
+
+## Vision
+
+Beaucoup de démonstrations d'agents montrent un modèle qui répond, mais pas le système complet autour du modèle : sessions, événements, files de tâches, outils, permissions, preuves, approbations, erreurs et observabilité.
+
+`agentique-lab` rend ces mécanismes visibles et manipulables. L'objectif est de fournir une base claire pour apprendre, expérimenter et construire ensuite trois produits plus spécialisés :
+
+- un copilote d'incidents data fiable et auditable ;
+- un harness vocal capable de lancer des travaux longs sans bloquer la conversation ;
+- une boîte à outils RAG/MCP réutilisable par des développeurs.
+
+Le principe directeur est simple : **le modèle propose, le harness contrôle, l'humain approuve les actions sensibles**.
+
+## Fonctionnalités
+
+### Agent d'incidents data
+
+- Analyse de logs PySpark/Spark, schéma, stockage cloud et connectivité.
+- Règles déterministes transparentes, sans LLM obligatoire.
+- Diagnostic structuré : catégorie, cause probable, preuves extraites, confiance, correctif proposé et plan de validation.
+- Alternatives lorsqu'un log correspond à plusieurs signatures.
+- Enrichissement Mistral optionnel, avec repli local explicite.
+- Approbation ou rejet humain avant toute action.
+- Exemples intégrés : OOM executor, colonne absente, accès refusé.
+
+### Harness vocal et tâches asynchrones
+
+- Session conversationnelle et WebSocket temps réel.
+- Tour vocal simulé par texte, dictée navigateur si Web Speech API est disponible, synthèse vocale navigateur optionnelle.
+- Réponse segmentée en streaming.
+- Interruption d'une réponse en cours.
+- Lancement d'une tâche longue en arrière-plan sans bloquer la conversation.
+- File `asyncio`, workers, progression, annulation, retries limités et timeouts.
+- Identifiants de corrélation, événements et journal d'audit.
+
+### RAG local
+
+- Ingestion de texte et Markdown.
+- Découpage en fragments avec recouvrement.
+- Index TF-IDF local, sans base vectorielle ni service externe.
+- Recherche avec score, extrait, titre, source et identifiant de fragment.
+- Réponse extractive locale ou synthèse Mistral optionnelle.
+- Citations conservées dans les deux modes.
+
+### Outils de type MCP
+
+- Registre d'outils avec description, schéma d'entrée JSON, permission `read`/`write` et exigence d'approbation.
+- Outils fournis : `rag.search`, `incident.analyze`, `tasks.summary`, `incident.approve_fix`.
+- Refus explicite d'un outil sensible sans approbation.
+- Traces d'invocation dans l'audit et les événements.
+
+> Le registre est **inspiré de MCP** et prépare le contrat métier. Il n'implémente pas encore le transport JSON-RPC ni la négociation de capacités du protocole MCP officiel. La voie d'évolution est documentée dans [docs/modules/outils-mcp.md](docs/modules/outils-mcp.md).
+
+### Interface React
+
+- Tableau de bord français et responsive.
+- Schéma visuel des deux boucles.
+- Panneaux fonctionnels voix, tâches, incidents, RAG, outils et événements.
+- États de chargement et d'erreur, libellés accessibles et navigation au clavier de base.
+
+## Architecture en un coup d'œil
+
+```mermaid
+flowchart TB
+    subgraph Client["Client React"]
+        UI["Tableau de bord"]
+        Speech["Web Speech API<br/>dictée et synthèse optionnelles"]
+    end
+
+    subgraph Backend["Backend Python / FastAPI"]
+        API["API REST"]
+        WS["WebSocket de session"]
+        Harness["Orchestrateur / harness<br/>sessions, événements, audit"]
+        Queue["File asyncio"]
+        Workers["Workers"]
+        Incidents["Service incidents"]
+        Rag["Service RAG"]
+        Tools["Registre d'outils<br/>permissions et approbations"]
+        Llm["Adaptateur LLM"]
+    end
+
+    subgraph Providers["Fournisseurs LLM"]
+        Local["Mode local déterministe<br/>par défaut"]
+        Mistral["Mistral AI<br/>optionnel, backend uniquement"]
+    end
+
+    UI --> API
+    UI <--> WS
+    Speech --> UI
+    API --> Harness
+    WS --> Harness
+    Harness --> Queue --> Workers
+    Workers --> Incidents
+    Workers --> Rag
+    Workers --> Tools
+    API --> Incidents
+    API --> Rag
+    API --> Tools
+    Incidents --> Llm
+    Rag --> Llm
+    WS --> Llm
+    Llm --> Local
+    Llm -.-> Mistral
+    Workers -->|événements de progression et résultat| Harness
+    Harness -->|événements temps réel| WS
+```
+
+### Responsabilités
+
+| Couche | Rôle | Exemples |
+|---|---|---|
+| Interface | Présenter, saisir, approuver, interrompre | composants React, hooks, service API |
+| API | Valider les entrées et exposer les contrats | routes FastAPI, modèles Pydantic, WebSocket |
+| Harness | Coordonner sessions, tâches, événements et audit | orchestrateur, store, workers |
+| Services métier | Appliquer les règles du domaine | incidents, RAG, voix |
+| Adaptateurs | Isoler les dépendances externes | LLM local, Mistral HTTP |
+| Outils | Exposer des capacités contrôlées | schémas, permissions, approbations |
+
+## Les deux boucles
+
+### Boucle conversationnelle temps réel
+
+```mermaid
+sequenceDiagram
+    participant U as Utilisateur
+    participant R as React
+    participant W as WebSocket
+    participant H as Harness
+    participant L as LLM local ou Mistral
+
+    U->>R: Parle ou saisit un message
+    R->>W: voice_turn(text, launch_task)
+    W-->>R: voice.transcript_partial
+    W->>H: Publie voice.turn_received
+    W->>L: Demande une réponse courte
+    L-->>W: Texte de réponse
+    loop Pour chaque segment
+        W-->>R: voice.response_segment
+    end
+    W-->>R: voice.response_complete
+    opt Interruption
+        U->>R: Clique sur Interrompre
+        R->>W: interrupt
+        W-->>R: voice.interrupted
+    end
+```
+
+### Boucle asynchrone
+
+```mermaid
+sequenceDiagram
+    participant R as React
+    participant H as Harness
+    participant Q as File asyncio
+    participant W as Worker
+    participant S as Service métier
+
+    R->>H: Crée une tâche ou la lance depuis la voix
+    H-->>R: task.queued + correlation_id
+    H->>Q: Ajoute l'identifiant de tâche
+    Q->>W: Distribue la tâche
+    W-->>H: task.started
+    W->>S: Exécute incident, RAG ou démo longue
+    S-->>W: Progression
+    W-->>H: task.progress
+    alt Succès
+        S-->>W: Résultat structuré
+        W-->>H: task.completed
+    else Erreur transitoire
+        W-->>H: task.retrying
+    else Annulation
+        R->>H: cancel
+        H-->>R: task.cancelled
+    end
+    H-->>R: Événement temps réel
+```
+
+La documentation détaillée se trouve dans [docs/architecture.md](docs/architecture.md).
+
+## Arborescence
+
+```text
+agentique-lab/
+├── backend/
+│   ├── app/
+│   │   ├── api/              # Routes REST et WebSocket, une responsabilité par fichier
+│   │   ├── services/         # Incidents, RAG et voix
+│   │   ├── config.py         # Configuration par variables d'environnement
+│   │   ├── handlers.py       # Liaison types de tâches -> services
+│   │   ├── incidents.py      # Règles déterministes et exemples
+│   │   ├── llm.py            # Adaptateurs local et Mistral
+│   │   ├── main.py           # Assemblage FastAPI uniquement
+│   │   ├── models.py         # Contrats Pydantic
+│   │   ├── orchestrator.py   # File, workers, retries, timeouts, annulation
+│   │   ├── rag.py            # Découpage et index TF-IDF
+│   │   ├── state.py          # Conteneur de dépendances
+│   │   ├── store.py          # Sessions, événements et audit en mémoire
+│   │   ├── tool_factory.py   # Déclaration des outils fournis
+│   │   └── tools.py          # Registre et contrôle d'approbation
+│   ├── tests/
+│   │   ├── unit/             # Incidents, RAG, outils, orchestrateur, Mistral mocké
+│   │   └── integration/      # API REST et WebSocket via TestClient
+│   ├── Dockerfile
+│   ├── pyproject.toml
+│   └── requirements*.txt
+├── frontend/
+│   ├── src/
+│   │   ├── components/       # Panneaux UI spécialisés
+│   │   ├── hooks/            # Données et WebSocket
+│   │   ├── services/         # Client API
+│   │   ├── lib/              # Fonctions pures et tests unitaires
+│   │   ├── test/             # Setup Testing Library
+│   │   ├── App.jsx           # Composition de la page
+│   │   └── styles.css
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   └── package.json
+├── docs/
+│   ├── architecture.md
+│   └── modules/              # Documentation par domaine
+├── examples/                 # Logs et document de démonstration
+├── scripts/
+│   └── smoke-test.sh         # Démarrage Docker + vérifications API/frontend
+├── .github/
+│   ├── workflows/            # CI, publication GHCR, release
+│   ├── ISSUE_TEMPLATE/
+│   └── dependabot.yml
+├── docker-compose.yml
+├── .env.example
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── README.md
+```
+
+## Prérequis
+
+### Avec Docker
+
+- Docker Engine ou Docker Desktop ;
+- Docker Compose v2 (`docker compose`).
+
+### Sans Docker
+
+- Python 3.11 ou supérieur ;
+- Node.js 20 ou supérieur, npm 10 ou supérieur ;
+- un navigateur moderne. La dictée vocale dépend du navigateur ; le mode texte fonctionne partout.
+
+## Démarrage rapide avec Docker Compose
+
+```bash
+git clone https://github.com/DieuMerciKIMPOLO/agentique-lab.git
+cd agentique-lab
+cp .env.example .env
+docker compose up --build
+```
+
+Ouvrez ensuite :
+
+- interface : <http://localhost:8080>
+- API : <http://localhost:8000/api/health>
+- documentation OpenAPI : <http://localhost:8000/docs>
+
+Arrêt :
+
+```bash
+docker compose down
+```
+
+Le mode local est actif par défaut. Aucune clé n'est nécessaire.
+
+## Démarrage local sans Docker
+
+### 1. Backend Python
+
+Depuis la racine du dépôt :
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements-dev.txt
+cd backend
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Vérification :
+
+```bash
+curl http://localhost:8000/api/health
+```
+
+### 2. Frontend React
+
+Dans un second terminal :
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Ouvrez <http://localhost:5173>.
+
+Si le backend écoute ailleurs :
+
+```bash
+VITE_API_URL=http://localhost:8000 npm run dev
+```
+
+`VITE_API_URL` est une variable publique de build. N'y placez jamais de secret.
+
+## Configurer Mistral AI
+
+Mistral est **optionnel**. Sans clé, le prototype reste entièrement utilisable en mode local.
+
+### Obtenir une clé
+
+1. Créez ou ouvrez votre compte sur la console Mistral AI.
+2. Créez une clé API dans l'espace développeur.
+3. Conservez-la dans un gestionnaire de secrets ou dans votre fichier `.env` local non commité.
+4. Ne la collez jamais dans le frontend, une issue GitHub, une capture ou un log.
+
+### Activer Mistral avec Docker Compose
+
+Dans `.env` :
+
+```dotenv
+LLM_PROVIDER=mistral
+MISTRAL_API_KEY=votre_cle_locale
+MISTRAL_MODEL=mistral-small-latest
+MISTRAL_BASE_URL=https://api.mistral.ai/v1
+MISTRAL_TIMEOUT_SECONDS=20
+```
+
+Puis :
+
+```bash
+docker compose up --build
+curl http://localhost:8000/api/health
+```
+
+La réponse de santé indique le fournisseur actif et le modèle, mais jamais la clé.
+
+### Activer Mistral en local
+
+```bash
+export LLM_PROVIDER=mistral
+export MISTRAL_API_KEY='votre_cle_locale'
+export MISTRAL_MODEL='mistral-small-latest'
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+
+### Où Mistral est utilisé
+
+| Fonction | Comportement |
+|---|---|
+| Incident | Enrichit le diagnostic structuré sans remplacer les preuves ni l'approbation |
+| Harness vocal | Produit une réponse courte segmentée |
+| RAG | Synthétise uniquement à partir des fragments cités |
+
+Si la clé est absente, si Mistral renvoie une erreur ou si le timeout est atteint, le backend utilise le **repli local** et l'indique avec `fallback_used` et `fallback_reason`. Les retries sont limités aux erreurs transitoires pertinentes.
+
+### Test manuel optionnel
+
+```bash
+curl -X POST http://localhost:8000/api/rag/answer \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"Comment fonctionnent les workers ?","limit":3,"use_llm":true}'
+```
+
+Vérifiez `provider`, `model`, `fallback_used` et les citations. Les tests automatisés utilisent un transport HTTP simulé : ils ne font aucun appel réseau réel et ne demandent aucune clé.
+
+## Variables d'environnement
+
+| Variable | Défaut | Rôle |
+|---|---:|---|
+| `CORS_ORIGINS` | origines Vite locales | Origines frontend autorisées, séparées par des virgules |
+| `WORKER_COUNT` | `2` | Nombre de workers asyncio, borné de 1 à 8 |
+| `TASK_TIMEOUT_SECONDS` | `30` | Timeout par défaut d'une tâche |
+| `LLM_PROVIDER` | `local` | `local` ou `mistral` |
+| `MISTRAL_API_KEY` | vide | Secret backend uniquement |
+| `MISTRAL_MODEL` | `mistral-small-latest` | Modèle Mistral à appeler |
+| `MISTRAL_BASE_URL` | `https://api.mistral.ai/v1` | Base URL de l'API compatible chat completions |
+| `MISTRAL_TIMEOUT_SECONDS` | `20` | Timeout HTTP Mistral |
+| `VITE_API_URL` | `http://localhost:8000` | URL publique du backend pour le frontend |
+
+Voir [.env.example](.env.example).
+
+## Exemples d'utilisation
+
+### Analyser un incident
+
+```bash
+curl -X POST http://localhost:8000/api/incidents/analyze \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "title": "Job PySpark en échec",
+    "logs": "Lost executor 7\njava.lang.OutOfMemoryError: Java heap space",
+    "enrich_with_llm": false
+  }'
+```
+
+La réponse contient notamment `diagnosis`, `evidence`, `confidence`, `proposed_fix`, `validation_plan` et `status: awaiting_approval`.
+
+### Ajouter et interroger un document
+
+```bash
+curl -X POST http://localhost:8000/api/documents \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "title": "Runbook workers",
+    "content": "Les workers exécutent les tâches longues et publient leur progression.",
+    "source": "runbook interne"
+  }'
+
+curl -X POST http://localhost:8000/api/rag/answer \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"Qui exécute les tâches longues ?","limit":3,"use_llm":false}'
+```
+
+### Lancer une tâche longue
+
+```bash
+curl -X POST http://localhost:8000/api/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"demo_long","payload":{"duration_seconds":6}}'
+```
+
+Suivez ensuite `GET /api/tasks/{task_id}` ou les événements WebSocket.
+
+### Invoquer un outil en lecture
+
+```bash
+curl -X POST http://localhost:8000/api/tools/rag.search/invoke \
+  -H 'Content-Type: application/json' \
+  -d '{"arguments":{"query":"approbation humaine","limit":3},"approved":false}'
+```
+
+Un outil sensible comme `incident.approve_fix` renvoie `403` tant que `approved` n'est pas explicitement vrai.
+
+## API REST et WebSocket
+
+### REST
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/api/health` | Santé, workers et état LLM sans secret |
+| `POST` | `/api/sessions` | Créer une session |
+| `GET` | `/api/sessions` | Lister les sessions |
+| `GET` | `/api/events` | Journal d'événements, filtrable par session |
+| `GET` | `/api/audit` | Journal d'audit |
+| `POST` | `/api/tasks` | Créer une tâche asynchrone |
+| `GET` | `/api/tasks` | Lister les tâches |
+| `GET` | `/api/tasks/{id}` | Lire une tâche |
+| `POST` | `/api/tasks/{id}/cancel` | Annuler une tâche |
+| `GET` | `/api/examples/incidents` | Exemples de logs |
+| `POST` | `/api/incidents/analyze` | Analyser un incident |
+| `GET` | `/api/incidents` | Lister les diagnostics |
+| `POST` | `/api/incidents/{id}/approval` | Approuver ou rejeter |
+| `GET` | `/api/documents` | Lister les documents RAG |
+| `POST` | `/api/documents` | Indexer un document |
+| `POST` | `/api/rag/search` | Rechercher des fragments cités |
+| `POST` | `/api/rag/answer` | Répondre avec citations |
+| `GET` | `/api/tools` | Lister outils, schémas et permissions |
+| `POST` | `/api/tools/{name}/invoke` | Invoquer un outil contrôlé |
+
+La spécification interactive complète est générée par FastAPI sur `/docs`.
+
+### WebSocket
+
+Connexion :
+
+```text
+ws://localhost:8000/ws/sessions/{session_id}
+```
+
+Messages client :
+
+```json
+{"type":"voice_turn","text":"Recherche dans les documents RAG","launch_task":true}
+{"type":"interrupt"}
+{"type":"launch_task","duration_seconds":6}
+{"type":"ping"}
+```
+
+Messages serveur principaux :
+
+- `connected`
+- `voice.transcript_partial`
+- `voice.response_segment`
+- `voice.response_complete`
+- `voice.interrupted`
+- `voice.task_launched`
+- `event` pour les événements du harness
+- `pong`, `error`
+
+## Tests et qualité
+
+La stratégie suit une pyramide simple : beaucoup de tests rapides et ciblés, des tests d'intégration sur les contrats API/WebSocket, puis un smoke test de la stack Docker complète en CI.
+
+| Niveau | Périmètre | Commande |
+|---|---|---|
+| Unitaire backend | incidents, RAG, outils/permissions, orchestrateur, Mistral mocké et replis | `pytest -q -m unit` |
+| Intégration backend | API REST, approbation, documents/RAG, tâches, annulation, WebSocket | `pytest -q -m integration` |
+| Couverture backend | branches du package `app`, seuil prudent de 80 % | `pytest -q --cov=app --cov-report=term-missing` |
+| Unitaire frontend | fonctions pures et service API avec `fetch` mocké | `npm run test:unit` |
+| Composants frontend | tâches, événements, outils sensibles et RAG avec Testing Library | `npm run test:components` |
+| Smoke test Docker | build, démarrage Compose, health API, page frontend, logs si échec, arrêt propre | `bash scripts/smoke-test.sh` |
+
+### Backend
+
+```bash
+cd backend
+ruff check .
+ruff format --check .
+mypy app
+pytest -q -m unit
+pytest -q -m integration
+pytest -q --cov=app --cov-report=term-missing
+```
+
+Les tests Mistral utilisent un transport HTTP simulé : aucun appel réseau réel et aucune clé ne sont requis.
+
+### Frontend
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run test:unit
+npm run test:components
+npm test
+npm run build
+```
+
+### Docker et smoke test
+
+```bash
+bash scripts/smoke-test.sh
+```
+
+Le script valide Compose, construit et démarre les conteneurs, attend `GET /api/health`, vérifie que le frontend sert bien `agentique-lab`, affiche les logs Compose en cas d'échec et arrête toujours la stack proprement.
+
+Il n'y a pas encore de test E2E navigateur complet type Playwright : le smoke test couvre le démarrage réel et les réponses HTTP, tandis que les interactions UI sont couvertes par les tests de composants. Un E2E navigateur pourra être ajouté lorsque les parcours critiques seront stabilisés, sans alourdir inutilement la CI du prototype.
+
+## CI/CD GitHub Actions
+
+```mermaid
+flowchart LR
+    Push["Push / Pull Request"] --> CI["CI"]
+    CI --> Backend["Python<br/>Ruff, mypy, unitaires, intégration, couverture"]
+    CI --> Frontend["React<br/>ESLint, unitaires, composants, build"]
+    CI --> DockerCheck["Smoke test Docker<br/>API health + frontend"]
+
+    Main["Push main ou tag vX.Y.Z"] --> Publish["Publication GHCR"]
+    Publish --> BackendImage["agentique-lab-backend"]
+    Publish --> FrontendImage["agentique-lab-frontend"]
+
+    Tag["Tag vX.Y.Z"] --> Release["Release GitHub"]
+    Release --> Archive["Archive source<br/>+ SHA256SUMS"]
+```
+
+### Workflows
+
+| Workflow | Déclenchement | Rôle |
+|---|---|---|
+| [CI](.github/workflows/ci.yml) | push `main`, pull requests | Qualité, tests à tous les niveaux, couverture et smoke test Docker |
+| [Publier les images Docker](.github/workflows/docker-publish.yml) | push `main`, tags `v*.*.*`, manuel | Build et publication GHCR |
+| [Release](.github/workflows/release.yml) | tags `v*.*.*` | Archive source, checksum, notes de release |
+
+### Permissions et secrets
+
+- CI : `contents: read` uniquement.
+- Publication GHCR : `contents: read` et `packages: write`, avec le `GITHUB_TOKEN` fourni par GitHub Actions.
+- Release : `contents: write` pour créer la release du dépôt.
+- Aucun secret Mistral n'est requis en CI.
+- Aucun déploiement vers un serveur externe n'est configuré : il n'y a ni cible, ni identifiant, ni secret de déploiement fourni.
+
+Publier une image n'est pas déployer l'application. Le workflow CD rend les images disponibles dans GitHub Container Registry ; un déploiement réel demanderait ensuite une plateforme cible, ses secrets, sa configuration réseau et une stratégie de rollback.
+
+Images produites :
+
+```text
+ghcr.io/dieumercikimpolo/agentique-lab-backend
+ghcr.io/dieumercikimpolo/agentique-lab-frontend
+```
+
+Dependabot surveille pip, npm, GitHub Actions et les images Docker de base.
+
+## Sécurité
+
+- Aucun secret dans le code, les tests, les logs ou le frontend.
+- Clé Mistral lue uniquement depuis l'environnement backend.
+- Validation et bornes de taille avec Pydantic.
+- Aucune exécution arbitraire de code, shell ou SQL.
+- CORS configurable.
+- Outils sensibles protégés par approbation explicite.
+- Audit des sessions, tâches, incidents et invocations d'outils.
+- Conteneurs backend et frontend séparés ; backend exécuté en utilisateur non-root.
+
+Ce prototype n'a pas encore d'authentification multi-utilisateur ni de persistance. Ne l'exposez pas publiquement tel quel. Voir [SECURITY.md](SECURITY.md).
+
+## Limites actuelles
+
+- État en mémoire : sessions, tâches, incidents, documents ajoutés et audit disparaissent au redémarrage.
+- Un seul processus backend ; la file `asyncio` n'est pas distribuée.
+- RAG TF-IDF lexical, sans embeddings sémantiques.
+- Voix navigateur dépendante de Web Speech API ; pas de WebRTC, ASR/TTS serveur ni diarisation.
+- Registre d'outils inspiré MCP, pas encore serveur MCP officiel.
+- Diagnostic d'incident fondé sur des signatures connues ; Mistral enrichit mais ne remplace pas l'investigation.
+- Aucune authentification, autorisation par utilisateur, quota ou facturation.
+- L'approbation d'un correctif change son état ; elle n'applique aucun changement externe.
+
+Ces limites sont volontaires pour garder un prototype lisible. Chaque module documente sa voie d'évolution.
+
+## Feuille de route
+
+### 1. Agent d'incidents data
+
+- Connecteurs logs et métriques Spark, Airflow, Databricks, Azure et AWS.
+- Corrélation avec changements de schéma, déploiements et coûts.
+- Base d'incidents et évaluation sur cas réels anonymisés.
+- Correctifs sous forme de pull requests proposées, jamais appliquées sans revue.
+
+### 2. Harness vocal
+
+- Transport WebRTC et audio streaming serveur.
+- ASR/TTS interchangeables, VAD et barge-in mesurés.
+- Persistance des sessions et reprise après déconnexion.
+- File distribuée, priorités, quotas et observabilité OpenTelemetry.
+
+### 3. RAG et MCP
+
+- Embeddings et base vectorielle remplaçables.
+- Ingestion PDF, dépôts Git et connecteurs documentaires.
+- Serveur MCP officiel avec transport, capacités et authentification.
+- Évaluation de fidélité aux citations et jeux de questions de référence.
+
+### Plateforme
+
+- PostgreSQL pour l'état durable, Redis ou broker pour les tâches.
+- Authentification, rôles, limites par utilisateur et chiffrement au repos.
+- Déploiement de démonstration reproductible avec environnements de préproduction.
+
+## Contribution
+
+Les contributions sont bienvenues, en particulier :
+
+- nouvelles signatures d'incidents data avec tests ;
+- connecteurs d'outils sûrs ;
+- amélioration de l'accessibilité ;
+- documentation et exemples en français ;
+- évaluation RAG et vocale ;
+- adaptateurs LLM supplémentaires derrière l'interface existante.
+
+Lisez [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUCT.md).
+
+## Documentation des modules
+
+- [Architecture détaillée](docs/architecture.md)
+- [Backend](backend/README.md)
+- [Frontend](frontend/README.md)
+- [Incidents data](docs/modules/incidents.md)
+- [Harness vocal](docs/modules/harness-vocal.md)
+- [RAG](docs/modules/rag.md)
+- [Outils de type MCP](docs/modules/outils-mcp.md)
+- [LLM et Mistral](docs/modules/llm-mistral.md)
+- [CI/CD](docs/modules/ci-cd.md)
+- [Exemples](examples/README.md)
+
+## Licence
+
+Distribué sous licence [MIT](LICENSE).

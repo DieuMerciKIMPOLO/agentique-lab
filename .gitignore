@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+
+# Outils et système
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Exemple de log versionné
+!examples/*.log

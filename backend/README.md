@@ -1,0 +1,65 @@
+# Backend Python
+
+Backend FastAPI du prototype `agentique-lab`.
+
+## Rôle
+
+- exposer l'API REST et le WebSocket de session ;
+- orchestrer les tâches asynchrones ;
+- analyser les incidents data ;
+- indexer et interroger les documents RAG ;
+- contrôler les outils et approbations ;
+- appeler Mistral côté serveur si l'option est activée.
+
+## Entrées et sorties
+
+Entrées : JSON validé par Pydantic, messages WebSocket, variables d'environnement.
+
+Sorties : JSON structuré, événements temps réel, diagnostics, citations, résultats de tâches et journal d'audit.
+
+## Fichiers clés
+
+| Fichier | Responsabilité |
+|---|---|
+| `app/main.py` | assemblage de l'application |
+| `app/state.py` | injection des dépendances |
+| `app/api/` | routes par domaine |
+| `app/services/` | logique métier incidents, RAG, voix |
+| `app/orchestrator.py` | file, workers, retries, timeouts, annulation |
+| `app/store.py` | état mémoire, événements, audit |
+| `app/llm.py` | adaptateurs local et Mistral |
+| `app/rag.py` | découpage et TF-IDF |
+| `app/incidents.py` | signatures et exemples |
+| `app/tools.py` | registre et permissions |
+
+## Lancer
+
+```bash
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+## Tester
+
+```bash
+ruff check .
+ruff format --check .
+mypy app
+pytest -q -m unit
+pytest -q -m integration
+pytest -q --cov=app --cov-report=term-missing
+```
+
+Organisation : `tests/unit/` pour les règles métier et adaptateurs mockés, `tests/integration/` pour l'API REST et le WebSocket via `TestClient`. La couverture des branches doit rester au-dessus du seuil prudent de 80 % configuré dans `pyproject.toml`.
+
+```bash
+# Suite complète sans couverture
+pytest -q
+```
+
+## Étendre
+
+- Ajouter un service dans `app/services/`, puis une route mince dans `app/api/`.
+- Ajouter un type de tâche dans `app/handlers.py` et son littéral dans `app/models.py`.
+- Ajouter un outil dans `app/tool_factory.py` avec schéma et permission.
+- Ajouter un fournisseur LLM derrière `LlmService`, avec mock HTTP en test.
