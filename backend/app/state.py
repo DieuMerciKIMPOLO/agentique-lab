@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from .config import Settings
 from .handlers import build_handlers
 from .llm import LlmService
+from .observability import Observability
 from .orchestrator import Orchestrator
 from .rag import RagIndex
 from .services.incident_service import IncidentService
@@ -28,16 +29,21 @@ class Container:
     voice: VoiceService
     orchestrator: Orchestrator
     tools: ToolRegistry
+    observability: Observability
+    websocket_connections: int = 0
 
 
 def build_container(settings: Settings | None = None) -> Container:
     settings = settings or Settings.from_env()
     store = Store()
     rag_index = RagIndex(seed=True)
-    llm = LlmService(settings)
-    incidents = IncidentService(store, llm)
-    rag = RagService(rag_index, llm)
+    observability = Observability(settings)
+    llm = LlmService(settings, observability=observability)
+    incidents = IncidentService(store, llm, observability)
+    rag = RagService(rag_index, llm, observability)
     voice = VoiceService(settings, llm)
-    orchestrator = Orchestrator(store, build_handlers(incidents, rag), worker_count=settings.worker_count)
-    tools = build_tool_registry(store, rag_index, incidents)
-    return Container(settings, store, rag_index, llm, incidents, rag, voice, orchestrator, tools)
+    orchestrator = Orchestrator(
+        store, build_handlers(incidents, rag), worker_count=settings.worker_count, observability=observability
+    )
+    tools = build_tool_registry(store, rag_index, incidents, observability)
+    return Container(settings, store, rag_index, llm, incidents, rag, voice, orchestrator, tools, observability)
