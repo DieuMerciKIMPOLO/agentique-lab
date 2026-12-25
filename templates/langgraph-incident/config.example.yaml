@@ -1,0 +1,17 @@
+# Template langgraph-incident — configuration exemple.
+# Ces valeurs sont lues par l'environnement dans graph.py ; ce fichier
+# sert de référence documentée (le recopier dans votre gestionnaire de
+# configuration). Aucun secret réel.
+
+# URL du backend agentique-lab à orchestrer.
+agentique_api_url: "http://localhost:8000"
+
+# Jeton JWT du cœur : vide si le cœur tourne en mode local sans
+# authentification (AUTH_REQUIRED=false) ; sinon, le fournir par
+# l'environnement réel (AGENTIQUE_API_TOKEN), jamais dans un fichier
+# versionné.
+agentique_api_token: ""
+
+# Délai maximal d'attente d'une décision humaine, en heures : au-delà,
+# l'incident reste en attente dans le cœur, sans action automatique.
+approval_timeout_hours: 24

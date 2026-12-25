@@ -64,10 +64,10 @@ Un milestone par version, nommé exactement comme la release :
 | `v0.4.0` | Persistance et authentification | Publiée |
 | `v0.5.0` | RAG avancé et montée en charge | Publiée |
 | `v0.6.0` | Voix serveur, MCP officiel et qualité | Publiée |
-| `v0.7.0` | Templates et générateur de projet à briques optionnelles | Prévue |
+| `v0.7.0` | Templates et générateur de projet à briques optionnelles | Publiée |
 | `v1.0.0` | Production stable | Prévue |
 
-La trajectoire compte **8 releases** au total. La v0.7.0 n'est pas implémentée : elle est seulement inscrite dans la feuille de route.
+La trajectoire compte **8 releases** au total.
 
 Règles d'usage :
 

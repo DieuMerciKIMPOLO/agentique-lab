@@ -12,6 +12,7 @@
 - [Voix serveur (ASR/TTS)](modules/voix-serveur.md)
 - [Serveur MCP officiel](modules/serveur-mcp.md)
 - [Évaluation qualité](modules/evaluation.md)
+- [Templates et générateur de projet](modules/templates-generateur.md)
 - [Observabilité](modules/observabilite.md)
 - [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](modules/orchestrateurs.md)
 - [CI/CD](modules/ci-cd.md)

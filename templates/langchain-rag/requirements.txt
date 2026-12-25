@@ -1,0 +1,5 @@
+# Template langchain-rag : briques LCEL minimales + client HTTP.
+# Volontairement sans `langchain` complet : seul langchain-core est
+# nécessaire pour composer la chaîne sur le port RAG du cœur.
+langchain-core>=0.3,<1.0
+httpx>=0.27,<1.0

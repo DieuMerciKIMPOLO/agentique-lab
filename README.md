@@ -36,6 +36,7 @@ Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Un
 - [CI/CD GitHub Actions](#cicd-github-actions)
 - [Sécurité](#sécurité)
 - [Limites actuelles](#limites-actuelles)
+- [Templates et générateur](#templates-et-générateur)
 - [Feuille de route](#feuille-de-route)
 - [Contribution](#contribution)
 - [Licence](#licence)
@@ -282,7 +283,10 @@ agentique-lab/
 │   └── modules/              # Documentation par domaine
 ├── examples/                 # Logs et document de démonstration
 ├── observability/            # Prometheus, Loki, Tempo, Collector, Grafana provisionné
+├── templates/                # Squelettes prêts à brancher (v0.7.0) : vecteurs, MCP produit, orchestrateurs
+├── tests/                    # Contrats des templates et tests du générateur (bibliothèque standard)
 ├── scripts/
+│   ├── generate-project.py   # Générateur de projet à briques optionnelles (v0.7.0)
 │   └── smoke-test.sh         # Stack complète + vérifications app/observabilité
 ├── .github/
 │   ├── workflows/            # CI, publication GHCR, release
@@ -737,6 +741,27 @@ L'authentification multi-utilisateur et la persistance existent depuis la v0.4.0
 
 Ces limites sont volontaires pour garder un prototype lisible. Chaque module documente sa voie d'évolution.
 
+## Templates et générateur
+
+La v0.7.0 ajoute, **autour du cœur et sans le modifier**, des squelettes prêts à brancher et un générateur de projet générique (voir [ADR-0008](docs/adr/0008-templates-generateur-frontiere-coeur.md) et le [module dédié](docs/modules/templates-generateur.md)).
+
+**Templates** (`templates/`, un dossier par intégration, chacun avec README pas à pas, configuration exemple sans secret et tests de contrat) :
+
+- `vector-qdrant` et `vector-pgvector` : moteurs vectoriels externes pour le RAG, derrière le port `VectorStore` du cœur ;
+- `mcp-airflow` et `mcp-github` : serveurs MCP produit séparés, lecture libre et écritures sous double garde, sur le patron du serveur MCP du cœur ;
+- `langgraph-incident` et `temporal-workflow` : orchestrations externes de l'analyse d'incidents branchées sur l'API du cœur, avec approbation humaine ;
+- `langchain-rag` : chaîne LangChain (LCEL) branchée sur le port RAG du cœur ;
+- `mistral-workflow-incident` : variante du workflow Mistral d'analyse d'incidents, déployable séparément sous le nom `incident-analysis-template`.
+
+**Générateur** (`scripts/generate-project.py`, bibliothèque standard uniquement) : instancie un projet en choisissant ses briques — backend seul, backend + frontend, serveur MCP seul, worker seul, documentation seule — plus, en option, les templates à inclure :
+
+```bash
+python3 scripts/generate-project.py --list
+python3 scripts/generate-project.py --target ../mon-projet --components backend,frontend --templates vector-qdrant,mcp-airflow
+```
+
+Le générateur est générique : aucun cas d'usage métier n'y est codé ; les cas d'usage se construisent par-dessus un squelette instancié.
+
 ## Feuille de route
 
 ### 1. Agent d'incidents data
@@ -777,7 +802,7 @@ Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une
 - **v0.4.0** — persistance PostgreSQL/SQLite, Redis, authentification multi-utilisateur, rôles et isolation par organisation, publiée ;
 - **v0.5.0** — montée en charge : file de tâches Redis à réservation et workers horizontaux, quotas et backpressure par organisation, cache RAG et outils, RAG hybride embeddings + vector store filtré par organisation, publiée ;
 - **v0.6.0** — voix serveur, MCP officiel et qualité : ports ASR/TTS serveur (adaptateurs stub étiqueté, commande externe, désactivé), WebSocket vocale authentifiée par JWT, serveur MCP officiel séparé (SDK `mcp`) avec approbation gardée, harnais d'évaluation qualité reproductible, scans de sécurité en CI (pip-audit, npm audit, bandit, gitleaks), publiée ;
-- **v0.7.0** — templates et générateur de projet à briques optionnelles, prévue ;
+- **v0.7.0** — templates et générateur de projet à briques optionnelles : 8 templates prêts à brancher (Qdrant, pgvector, MCP Airflow, MCP GitHub, LangGraph, LangChain, Mistral Workflows, Temporal) et générateur générique à briques optionnelles (backend seul, backend + frontend, MCP seul, worker seul, documentation seule), publiée ;
 - **v1.0.0** — production stable, prévue.
 
 Trajectoire retenue : **8 releases** au total, de la v0.1.0 à la v1.0.0. Les versions futures sont une feuille de route, pas des fonctionnalités déjà livrées.
@@ -813,6 +838,7 @@ Lisez [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUC
 - [Voix serveur (ASR/TTS)](docs/modules/voix-serveur.md)
 - [Serveur MCP officiel](docs/modules/serveur-mcp.md)
 - [Évaluation qualité](docs/modules/evaluation.md)
+- [Templates et générateur de projet](docs/modules/templates-generateur.md)
 - [Observabilité Grafana/Prometheus/Loki/Tempo](docs/modules/observabilite.md)
 - [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](docs/modules/orchestrateurs.md)
 - [CI/CD](docs/modules/ci-cd.md)

@@ -22,7 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="agentique-lab API",
-        version="0.6.0",
+        version="0.7.0",
         description=("Prototype open source : incidents data, harness vocal asynchrone, RAG et outils de type MCP."),
         lifespan=lifespan,
     )

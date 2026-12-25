@@ -15,6 +15,43 @@ Voir le [processus de release](docs/processus-release.md) et les [décisions d'a
 
 ## [Non publié]
 
+## [0.7.0] — 2026-12-25
+
+Branche : `release/v0.7.0`. Templates et générateur de projet.
+
+### Ajouté
+
+- Templates prêts à brancher sous `templates/`, chacun autonome (README de branchement pas à pas, configuration exemple sans secret réel, tests de contrat en bibliothèque standard) et optionnel — le cœur ne dépend d'aucun d'eux :
+  - `vector-qdrant` : service Qdrant en Docker Compose et adaptateur `QdrantVectorStore` (API REST, bibliothèque standard) pour le port `VectorStore` du cœur, avec filtrage par organisation conforme au contrat du port ;
+  - `vector-pgvector` : PostgreSQL 16 + pgvector en Compose (schéma d'initialisation `chunk_embeddings`, dimension 256) et adaptateur `PgVectorVectorStore` (psycopg, fabrique de connexions injectable) pour le même port ;
+  - `mcp-airflow` : squelette de serveur MCP Airflow séparé sur le patron de `mcp-server/` — lecture libre (`airflow.list_failed_runs`, `get_task_logs`, `get_dag`), écritures sous double garde (`airflow.retry_task`, `pause_dag` : opt-in serveur + `confirm=true`) ;
+  - `mcp-github` : squelette de serveur MCP GitHub séparé, même patron — lecture libre (pull requests, issues), actions sensibles sous double garde (fusion de PR, fermeture d'issue) ;
+  - `langgraph-incident` : graphe LangGraph d'analyse d'incidents branché sur l'API du cœur (`analyze` → interruption d'approbation humaine → `record_decision`) ;
+  - `langchain-rag` : chaîne LangChain (LCEL, `langchain-core` seul) branchée sur le port RAG du cœur (`/api/rag/answer`), réponse formatée avec citations ;
+  - `mistral-workflow-incident` : variante template du workflow Mistral d'analyse d'incidents, déployable séparément sous le nom `incident-analysis-template` (l'exemple déployé `examples/mistral-workflows/` est inchangé) ;
+  - `temporal-workflow` : squelette d'orchestration Temporal (workflow + activités d'appel au cœur, approbation par signal, serveur local en Compose).
+- Générateur de projet `scripts/generate-project.py` (bibliothèque standard uniquement) : instancie un squelette en choisissant ses briques — backend seul (défaut), backend + frontend, serveur MCP seul, worker seul (squelette autonome généré), documentation seule — plus la sélection optionnelle de templates (`--templates`, ou `all`). Manifeste `.agentique-generated.json` et README de démarrage dans le projet généré ; gardes : refus d'une cible non vide sans `--force`, refus de générer dans le dépôt source, exclusion des artefacts de build et de tout fichier `.env` réel. Le générateur est générique : aucun cas d'usage métier n'y est codé.
+- Tests racine (`tests/`, bibliothèque standard) : contrats structurels des 8 templates (documentation, configuration, tests présents, aucun marqueur `<redacted>`, aucun secret évident) et tests du générateur (chaque combinaison générée en dossier temporaire, fichiers produits vérifiés).
+- Documentation : module « Templates et générateur de projet », ADR-0008 (frontière cœur/templates : la spécificité produit hors du cœur), section README dédiée, feuille de route et index mis à jour.
+
+### Modifié
+
+- Version du backend portée à `0.7.0` (`backend/app/main.py`, `backend/app/api/system.py`, `backend/pyproject.toml`) ; aucun changement d'API, de comportement du cœur ni de la pile Docker racine.
+
+### Validation
+
+- Tests racine : 16 tests verts (contrats des templates + générateur, toutes combinaisons générées en dossiers temporaires).
+- Tests de contrat des templates : 40 tests verts au total (adaptateurs vectoriels contre transports/connexions factices, gardes d'approbation des serveurs MCP contre clients factices, structures LangGraph/LangChain/Mistral/Temporal par AST et compilation).
+- Backend : 83 tests verts (unitaires + intégration), ruff et mypy propres, y compris l'assertion de version mise à jour ; serveur MCP du cœur : 4 tests verts. Frontend et workflows CI inchangés.
+- Vérification octet par octet : aucun marqueur `<redacted>` dans les `docker-compose.yml` et `.env.example` créés ou touchés (racine inchangée, templates contrôlés par les tests de contrat).
+
+### Limites connues
+
+- Les templates sont des squelettes de branchement : leurs tests de contrat vérifient structure et gardes sans infrastructure réelle (pas de Qdrant/PostgreSQL/Airflow/Temporal/Mistral démarrés en CI) ; les moteurs et durcissements de production restent à la charge de l'équipe qui les adopte.
+- Les adaptateurs vectoriels des templates ne sont pas enregistrés dans `build_vector_store` du cœur : le branchement (copie + enregistrement + `VECTOR_STORE`) est une étape manuelle documentée dans chaque README, le repli mémoire du cœur reste le défaut.
+- Le générateur copie l'état courant du dépôt ; il ne met pas à jour un projet déjà généré et ne gère pas les migrations entre versions.
+- Le worker généré scrute l'API du cœur (scrutation HTTP) ; la consommation directe de la file distribuée Redis reste le patron des workers internes du backend.
+
 ## [0.6.0] — 2026-12-25
 
 Branche : `release/v0.6.0`. Voix serveur, MCP officiel et qualité.

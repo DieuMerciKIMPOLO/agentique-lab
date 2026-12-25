@@ -1,0 +1,16 @@
+# Template langchain-rag — configuration exemple.
+# Ces valeurs sont lues par l'environnement dans chain.py ; ce fichier
+# sert de référence documentée. Aucun secret réel.
+
+# URL du backend agentique-lab dont le port RAG est consommé.
+agentique_api_url: "http://localhost:8000"
+
+# Jeton JWT du cœur : vide si le cœur tourne en mode local sans
+# authentification (AUTH_REQUIRED=false) ; sinon, le fournir par
+# l'environnement réel (AGENTIQUE_API_TOKEN), jamais dans un fichier
+# versionné.
+agentique_api_token: ""
+
+# Nombre de fragments demandés au cœur par question (si le consommateur
+# surcharge le paramètre `limit` de la route /api/rag/answer).
+rag_limit: 5
