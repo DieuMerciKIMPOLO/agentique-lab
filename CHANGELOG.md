@@ -15,6 +15,34 @@ Voir le [processus de release](docs/processus-release.md) et les [décisions d'a
 
 ## [Non publié]
 
+## [0.8.0] — 2026-12-25
+
+Branche : `release/v0.8.0`. Cas d'usage Jupyter/Spark : logs réels et source de logs interchangeable (release intercalée avant la v1.0.0, trajectoire portée à 9 releases).
+
+### Ajouté
+
+- Cas d'usage **`use-cases/spark-logs/`**, paquet complet et exécutable construit **par-dessus** le cœur, sans le modifier, et **hors générateur** (qui reste générique) :
+  - **Conteneur Jupyter + Spark** : service Compose `jupyter-spark` sous **profil `usecase`** (jamais démarré par défaut), image officielle `jupyter/pyspark-notebook:spark-3.5.0` (JupyterLab, PySpark, JDK), dossier du cas d'usage monté en volume, Jupyter sur 8888 (jeton fictif documenté), Spark UI sur 4040, event logs activés par `conf/spark-defaults.conf` ;
+  - **Spark History Server** : service `spark-history` du même profil (port 18080), qui rejoue la Spark UI depuis les event logs après la fin des jobs ;
+  - **Scénarios étiquetés** en notebooks (`notebooks/01` à `05`) et en ligne de commande (`scenarios/run_scenario.py`, un processus Spark dédié par scénario, journal log4j2 par scénario via `conf/log4j2-scenario.properties`) : job nominal témoin, dépassement mémoire executor (`spark_executor_oom`), fichier d'entrée absent (`missing_path`), shuffle déséquilibré avec spill (warnings) ; étiquettes et statuts réels consignés dans `labels.json` ;
+  - **Source de logs interchangeable** : port `LogSource` (`log_source.py`, bibliothèque standard) et adaptateurs `spark` (défaut : journaux du conteneur + étiquettes), `file` (dossier de journaux d'un autre service), `http` (journaux exposés en HTTP, JSON ou texte) et `stub` ; sélection par `LOG_SOURCE_TYPE`, `LOG_SOURCE_PATH`, `LOG_SOURCE_URL` ;
+  - **Pipeline d'analyse** (`pipeline.py`) : classification de chaque bloc de log par **LLM Mistral** (niveau erreur/warning/info, type d'erreur aligné sur les catégories du cœur, correctif proposé) avec **repli local déterministe explicite** sans clé, soumission optionnelle au cœur (`POST /api/incidents/analyze`, enrichissement LLM), comparaison aux étiquettes et rapport JSON ; l'incident reste en attente d'**approbation humaine**, aucune action externe automatique ;
+  - **Tests** du cas d'usage sur fixtures étiquetées (19 tests, bibliothèque standard : adaptateurs, classification, pipeline) et **contrats structurels racine** (`tests/test_use_cases_contracts.py`), dont la garde explicite « le générateur n'intègre pas le cas d'usage » ;
+  - **Documentation d'utilisation** : README du cas d'usage (déploiement du conteneur et son fonctionnement — image, volumes, ports, cycle de vie —, exécution des notebooks, accès aux logs via la Spark UI et le History Server, chemin complet des logs jusqu'à l'analyse, remplacement de la source de logs et écriture d'un adaptateur), module `docs/modules/cas-usage-spark-logs.md`, **ADR-0009** (frontière cas d'usage + port `LogSource`), index des cas d'usage `use-cases/README.md`.
+- Variables `.env.example` du cas d'usage (ports Jupyter/Spark, `LOG_SOURCE_*`) à la racine et dans `use-cases/spark-logs/.env.example`.
+
+### Modifié
+
+- Version du backend portée à `0.8.0` (`backend/app/main.py`, `backend/app/api/system.py`, `backend/pyproject.toml`) ; aucun changement d'API ni de comportement du cœur.
+- Feuille de route harmonisée : la v0.8.0 est intercalée avant la v1.0.0 (production), trajectoire portée de 8 à **9 releases** (README, `docs/processus-release.md`).
+- Vérification octet par octet : aucun marqueur `<redacted>` dans les fichiers `docker-compose.yml` et `.env.example` touchés (contrôlé par grep et par les tests de contrat racine).
+
+### Limites connues
+
+- Spark en mode `local[*]` dans un conteneur unique : signatures de logs réelles, exécution non distribuée.
+- L'exécution réelle des scénarios Spark dans le conteneur est une étape manuelle documentée, hors CI (image ~1,7 Go) ; la CI couvre les contrats, les fixtures et le reste de la pile comme pour les releases précédentes.
+- Le scénario `executor-oom` peut tuer le processus JVM avant le bilan du lanceur selon les machines ; journal et event logs restent exploitables et `labels.json` se régénère (`--labels-only`).
+
 ## [0.7.0] — 2026-12-25
 
 Branche : `release/v0.7.0`. Templates et générateur de projet.

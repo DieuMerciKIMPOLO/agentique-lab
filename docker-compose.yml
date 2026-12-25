@@ -127,6 +127,45 @@ services:
       - backend
     restart: unless-stopped
 
+  # Cas d'usage « logs Spark réels via Jupyter » (v0.8.0) : profil
+  # optionnel, non démarré par défaut. Le conteneur Jupyter embarque
+  # PySpark et Java ; les notebooks du cas d'usage y exécutent de vrais
+  # jobs Spark dont les journaux alimentent le pipeline d'analyse.
+  #   docker compose --profile usecase up -d jupyter-spark spark-history
+  # JupyterLab : http://localhost:8888 (jeton JUPYTER_TOKEN, fictif par
+  # défaut) ; Spark UI pendant un job : http://localhost:4040.
+  # Voir use-cases/spark-logs/README.md et
+  # docs/modules/cas-usage-spark-logs.md.
+  jupyter-spark:
+    image: jupyter/pyspark-notebook:spark-3.5.0
+    profiles: ["usecase"]
+    environment:
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-jeton-jupyter-fictif}
+      SPARK_LOG_DIR: /home/jovyan/work/agentique-spark-logs/data/logs
+      SPARK_EVENT_LOG_DIR: /home/jovyan/work/agentique-spark-logs/data/spark-events
+    volumes:
+      - ./use-cases/spark-logs:/home/jovyan/work/agentique-spark-logs
+      - ./use-cases/spark-logs/conf/spark-defaults.conf:/usr/local/spark/conf/spark-defaults.conf:ro
+    ports:
+      - "127.0.0.1:${JUPYTER_PORT:-8888}:8888"
+      - "127.0.0.1:${SPARK_UI_PORT:-4040}:4040"
+    restart: "no"
+
+  # Spark History Server (v0.8.0, même profil) : rejoue la Spark UI
+  # (stages, executors, requêtes SQL) à partir des event logs écrits par
+  # les jobs du conteneur Jupyter, après leur fin.
+  #   http://localhost:18080
+  spark-history:
+    image: jupyter/pyspark-notebook:spark-3.5.0
+    profiles: ["usecase"]
+    command: ["/usr/local/spark/bin/spark-class", "org.apache.spark.deploy.history.HistoryServer"]
+    volumes:
+      - ./use-cases/spark-logs:/home/jovyan/work/agentique-spark-logs:ro
+      - ./use-cases/spark-logs/conf/spark-defaults.conf:/usr/local/spark/conf/spark-defaults.conf:ro
+    ports:
+      - "127.0.0.1:${SPARK_HISTORY_PORT:-18080}:18080"
+    restart: "no"
+
   prometheus:
     image: prom/prometheus:v3.2.1
     command:
