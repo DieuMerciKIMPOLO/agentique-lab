@@ -1,0 +1,3 @@
+# Template temporal-workflow : SDK Temporal Python + client HTTP.
+temporalio>=1.7,<2.0
+httpx>=0.27,<1.0

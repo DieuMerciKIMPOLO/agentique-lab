@@ -1,0 +1,4 @@
+# Serveur MCP GitHub (template) : seule dépendance, le SDK MCP officiel.
+# Le client GitHub et les déclarations d'outils n'utilisent que la
+# bibliothèque standard Python.
+mcp>=1.2,<2.0

@@ -1,0 +1,26 @@
+# Template vector-qdrant — service Qdrant autonome pour le RAG du cœur.
+#
+# Démarrage :  docker compose up -d
+# API REST :   http://localhost:6333 (dashboard : http://localhost:6333/dashboard)
+#
+# Ce service est indépendant de la pile principale : il ne fait que fournir
+# le moteur vectoriel. Le branchement côté cœur se fait par l'adaptateur
+# `qdrant_vector_store.py` de ce dossier (voir README.md).
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.13.2
+    container_name: agentique-qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_HTTP_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    environment:
+      # Laisser vide en développement local. En production, définir une
+      # vraie clé dans le .env (jamais dans ce fichier ni dans Git).
+      QDRANT__SERVICE__API_KEY: "${QDRANT_API_KEY:-}"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  qdrant_data:

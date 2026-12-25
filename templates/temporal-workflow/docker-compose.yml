@@ -1,0 +1,38 @@
+# Template temporal-workflow — serveur Temporal local minimal.
+#
+# Démarrage :  docker compose up -d
+# Interface :  http://localhost:8233 — gRPC : localhost:7233
+#
+# Montage de développement uniquement (base SQLite embarquée du serveur
+# auto-setup). En production, déployer Temporal avec sa documentation
+# officielle (PostgreSQL/MySQL + Elasticsearch selon la charge) et
+# épingler une version précise des images.
+
+services:
+  temporal:
+    image: temporalio/auto-setup:latest
+    container_name: agentique-temporal
+    restart: unless-stopped
+    ports:
+      - "${TEMPORAL_GRPC_PORT:-7233}:7233"
+    environment:
+      DB: sqlite
+      DB_PORT: 7233
+      POSTGRES_SEEDS: ""
+    volumes:
+      - temporal_data:/etc/temporal
+
+  temporal-ui:
+    image: temporalio/ui:latest
+    container_name: agentique-temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    ports:
+      - "${TEMPORAL_UI_PORT:-8233}:8080"
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:8233
+
+volumes:
+  temporal_data:

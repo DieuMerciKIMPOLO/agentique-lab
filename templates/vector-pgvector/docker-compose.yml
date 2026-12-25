@@ -1,0 +1,33 @@
+# Template vector-pgvector — PostgreSQL + extension pgvector pour le RAG.
+#
+# Démarrage :  docker compose up -d
+# Accès :      localhost:5433 (port distinct de la pile principale, 5432)
+#
+# Le script `db/init/01-pgvector.sql` est exécuté au premier démarrage :
+# il active l'extension `vector` et crée la table `chunk_embeddings`
+# lue/écrite par l'adaptateur `pgvector_vector_store.py` (voir README.md).
+
+services:
+  postgres-pgvector:
+    image: pgvector/pgvector:pg16
+    container_name: agentique-pgvector
+    restart: unless-stopped
+    ports:
+      - "${PGVECTOR_PORT:-5433}:5432"
+    environment:
+      # Valeurs de développement fictives : à remplacer hors de ce fichier
+      # (fichier .env non versionné ou gestionnaire de secrets).
+      POSTGRES_DB: "${POSTGRES_DB:-agentique}"
+      POSTGRES_USER: "${POSTGRES_USER:-agentique}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-mot-de-passe-fictif}"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-agentique} -d $${POSTGRES_DB:-agentique}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgvector_data:

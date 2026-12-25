@@ -1,0 +1,16 @@
+[project]
+name = "agentique-lab-mistral-workflow-template"
+version = "0.7.0"
+description = "Template de worker Mistral Workflows incident-analysis-template pour agentique-lab"
+requires-python = ">=3.12"
+dependencies = [
+    "mistralai-workflows>=3.10,<5",
+    "pydantic>=2.7,<3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["entrypoints", "workflows"]
