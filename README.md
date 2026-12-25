@@ -37,6 +37,7 @@ Le projet fonctionne **sans clé API** grâce à un mode local déterministe. Un
 - [Sécurité](#sécurité)
 - [Limites actuelles](#limites-actuelles)
 - [Templates et générateur](#templates-et-générateur)
+- [Cas d'usage](#cas-dusage)
 - [Feuille de route](#feuille-de-route)
 - [Contribution](#contribution)
 - [Licence](#licence)
@@ -284,7 +285,8 @@ agentique-lab/
 ├── examples/                 # Logs et document de démonstration
 ├── observability/            # Prometheus, Loki, Tempo, Collector, Grafana provisionné
 ├── templates/                # Squelettes prêts à brancher (v0.7.0) : vecteurs, MCP produit, orchestrateurs
-├── tests/                    # Contrats des templates et tests du générateur (bibliothèque standard)
+├── use-cases/                # Cas d'usage construits par-dessus le cœur (v0.8.0) : spark-logs (Jupyter/Spark)
+├── tests/                    # Contrats des templates, des cas d'usage et tests du générateur (bibliothèque standard)
 ├── scripts/
 │   ├── generate-project.py   # Générateur de projet à briques optionnelles (v0.7.0)
 │   └── smoke-test.sh         # Stack complète + vérifications app/observabilité
@@ -762,6 +764,22 @@ python3 scripts/generate-project.py --target ../mon-projet --components backend,
 
 Le générateur est générique : aucun cas d'usage métier n'y est codé ; les cas d'usage se construisent par-dessus un squelette instancié.
 
+## Cas d'usage
+
+La v0.8.0 ajoute le premier **cas d'usage** complet, construit par-dessus le cœur sans le modifier (voir [ADR-0009](docs/adr/0009-cas-usage-spark-logs-source-interchangeable.md) et le [module dédié](docs/modules/cas-usage-spark-logs.md)) :
+
+**`use-cases/spark-logs`** — de vrais logs Spark pour l'analyse d'incidents :
+
+- un **conteneur Jupyter + PySpark** (service Compose `jupyter-spark`, profil `usecase`, jamais démarré par défaut) et un **Spark History Server** (`spark-history`, port 18080) qui rejoue la Spark UI depuis les event logs ;
+- 4 **scénarios étiquetés** en notebooks (job nominal témoin, dépassement mémoire executor, fichier absent, shuffle avec spill) qui produisent des journaux réels et leur vérité terrain (`labels.json`) ;
+- une **source de logs interchangeable** : le port `LogSource` et ses adaptateurs `spark` (défaut), `file` (dossier d'un autre service), `http` (service exposant ses journaux) et `stub`, sélectionnés par `LOG_SOURCE_TYPE` ;
+- le **pipeline d'analyse** : classification des blocs de logs par LLM Mistral (repli local explicite sans clé), soumission au cœur (`POST /api/incidents/analyze`), comparaison aux étiquettes — incident toujours en attente d'**approbation humaine**.
+
+```bash
+docker compose --profile usecase up -d jupyter-spark spark-history   # Jupyter : http://localhost:8888, History : http://localhost:18080
+python3 use-cases/spark-logs/pipeline.py --submit                    # après avoir exécuté les notebooks de scénarios
+```
+
 ## Feuille de route
 
 ### 1. Agent d'incidents data
@@ -803,9 +821,10 @@ Chaque version correspond à une branche visible `release/vX.Y.Z`, un tag et une
 - **v0.5.0** — montée en charge : file de tâches Redis à réservation et workers horizontaux, quotas et backpressure par organisation, cache RAG et outils, RAG hybride embeddings + vector store filtré par organisation, publiée ;
 - **v0.6.0** — voix serveur, MCP officiel et qualité : ports ASR/TTS serveur (adaptateurs stub étiqueté, commande externe, désactivé), WebSocket vocale authentifiée par JWT, serveur MCP officiel séparé (SDK `mcp`) avec approbation gardée, harnais d'évaluation qualité reproductible, scans de sécurité en CI (pip-audit, npm audit, bandit, gitleaks), publiée ;
 - **v0.7.0** — templates et générateur de projet à briques optionnelles : 8 templates prêts à brancher (Qdrant, pgvector, MCP Airflow, MCP GitHub, LangGraph, LangChain, Mistral Workflows, Temporal) et générateur générique à briques optionnelles (backend seul, backend + frontend, MCP seul, worker seul, documentation seule), publiée ;
+- **v0.8.0** — cas d'usage Jupyter/Spark : conteneur Jupyter + PySpark (profil Compose `usecase`) et Spark History Server produisant de vrais logs d'incidents étiquetés, source de logs interchangeable (`LogSource` : Spark, dossier, HTTP, stub), classification LLM des logs par bloc avec repli local, analyse par le cœur avec approbation humaine, publiée ;
 - **v1.0.0** — production stable, prévue.
 
-Trajectoire retenue : **8 releases** au total, de la v0.1.0 à la v1.0.0. Les versions futures sont une feuille de route, pas des fonctionnalités déjà livrées.
+Trajectoire retenue : **9 releases** au total, de la v0.1.0 à la v1.0.0 (la v0.8.0 a été intercalée avant la v1.0.0 pour livrer le cas d'usage Jupyter/Spark avant le gel fonctionnel). Les versions futures sont une feuille de route, pas des fonctionnalités déjà livrées.
 
 Historique détaillé dans le [CHANGELOG](CHANGELOG.md), processus dans [docs/processus-release.md](docs/processus-release.md) et décisions structurantes dans les [ADR](docs/adr/README.md).
 
@@ -839,6 +858,7 @@ Lisez [CONTRIBUTING.md](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUC
 - [Serveur MCP officiel](docs/modules/serveur-mcp.md)
 - [Évaluation qualité](docs/modules/evaluation.md)
 - [Templates et générateur de projet](docs/modules/templates-generateur.md)
+- [Cas d'usage — Logs Spark réels via Jupyter](docs/modules/cas-usage-spark-logs.md)
 - [Observabilité Grafana/Prometheus/Loki/Tempo](docs/modules/observabilite.md)
 - [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](docs/modules/orchestrateurs.md)
 - [CI/CD](docs/modules/ci-cd.md)

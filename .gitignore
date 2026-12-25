@@ -27,3 +27,10 @@ coverage/
 
 # Exemple de log versionné
 !examples/*.log
+
+# Cas d'usage spark-logs (v0.8.0) : journaux et event logs produits par les scénarios
+use-cases/spark-logs/data/logs/*
+!use-cases/spark-logs/data/logs/.gitkeep
+use-cases/spark-logs/data/spark-events/*
+!use-cases/spark-logs/data/spark-events/.gitkeep
+!use-cases/spark-logs/fixtures/*.log

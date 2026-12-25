@@ -37,7 +37,7 @@ Conventions communes :
 - **zéro secret** : les `.env.example` et configurations exemples ne
   contiennent que des valeurs fictives ou vides ; les tests de contrat
   racine (`tests/test_templates_contracts.py`) le vérifient, ainsi que
-  l'absence du marqueur `<redacted>`.
+  l'absence de tout marqueur de rédaction littéral dans les fichiers.
 
 Vérifier un template :
 

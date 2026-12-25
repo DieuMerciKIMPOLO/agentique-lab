@@ -13,6 +13,7 @@
 - [Serveur MCP officiel](modules/serveur-mcp.md)
 - [Évaluation qualité](modules/evaluation.md)
 - [Templates et générateur de projet](modules/templates-generateur.md)
+- [Cas d'usage — Logs Spark réels via Jupyter](modules/cas-usage-spark-logs.md)
 - [Observabilité](modules/observabilite.md)
 - [Orchestrateurs : Temporal, LangGraph, Mistral Workflows et autres](modules/orchestrateurs.md)
 - [CI/CD](modules/ci-cd.md)

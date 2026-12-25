@@ -21,6 +21,7 @@ Un ADR — *Architecture Decision Record* — consigne en quelques paragraphes u
 | [ADR-0006](0006-montee-en-charge-file-redis-rag-hybride.md) | Montée en charge : file Redis à réservation, quotas par organisation, RAG hybride | Accepté | v0.5.0 |
 | [ADR-0007](0007-voix-serveur-webrtc.md) | Voix serveur : ports ASR/TTS, transport WebSocket maintenant, WebRTC conçu mais différé | Accepté | v0.6.0 |
 | [ADR-0008](0008-templates-generateur-frontiere-coeur.md) | Templates et générateur : la spécificité produit hors du cœur | Accepté | v0.7.0 |
+| [ADR-0009](0009-cas-usage-spark-logs-source-interchangeable.md) | Cas d'usage spark-logs : paquet séparé et source de logs interchangeable | Accepté | v0.8.0 |
 
 ## Modèle
 

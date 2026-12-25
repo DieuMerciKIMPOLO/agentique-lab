@@ -65,9 +65,12 @@ Un milestone par version, nommé exactement comme la release :
 | `v0.5.0` | RAG avancé et montée en charge | Publiée |
 | `v0.6.0` | Voix serveur, MCP officiel et qualité | Publiée |
 | `v0.7.0` | Templates et générateur de projet à briques optionnelles | Publiée |
+| `v0.8.0` | Cas d'usage Jupyter/Spark : logs réels et source de logs interchangeable | Publiée |
 | `v1.0.0` | Production stable | Prévue |
 
-La trajectoire compte **8 releases** au total.
+La trajectoire compte **9 releases** au total (la v0.8.0 a été
+intercalée avant la v1.0.0, à la demande du mainteneur, pour livrer le
+cas d'usage Jupyter/Spark avant le gel fonctionnel de la production).
 
 Règles d'usage :
 
