@@ -50,4 +50,11 @@ sequenceDiagram
 
 ## Limites et évolution
 
-La voix navigateur n'est pas un pipeline audio serveur. Une évolution production ajouterait WebRTC, VAD, ASR/TTS streaming, mesure de latence, reprise de session et authentification.
+La voix navigateur (Web Speech API) reste le chemin par défaut de
+l'interface. Depuis la v0.6.0, un pipeline audio **serveur** existe
+derrière les ports ASR/TTS (adaptateurs stub étiqueté, commande
+externe ou désactivé) et la WebSocket exige le jeton JWT quand
+l'authentification est active — voir
+[Voix serveur](voix-serveur.md) et l'ADR-0007. Restent pour une
+évolution production : WebRTC (conception dans l'ADR-0007), VAD,
+ASR/TTS streaming et reprise de session.

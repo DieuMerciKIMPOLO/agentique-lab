@@ -44,6 +44,12 @@ services:
       EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-256}
       VECTOR_STORE: ${VECTOR_STORE:-memory}
       RAG_HYBRID_ALPHA: ${RAG_HYBRID_ALPHA:-0.5}
+      # Voix serveur (v0.6.0) : ports ASR/TTS (stub étiqueté par défaut,
+      # commande externe possible — voir docs/modules/voix-serveur.md).
+      ASR_PROVIDER: ${ASR_PROVIDER:-stub}
+      ASR_COMMAND: ${ASR_COMMAND:-}
+      TTS_PROVIDER: ${TTS_PROVIDER:-stub}
+      TTS_COMMAND: ${TTS_COMMAND:-}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -99,6 +105,24 @@ services:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     ports:
       - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # Serveur MCP officiel (v0.6.0) : profil optionnel, non démarré par
+  # défaut. `docker compose --profile mcp up mcp-server` l'expose en
+  # streamable-http sur le port 8001. Le jeton JWT (AGENTIQUE_API_TOKEN)
+  # s'obtient via /api/auth/login quand AUTH_REQUIRED est actif.
+  mcp-server:
+    build:
+      context: ./mcp-server
+    profiles: ["mcp"]
+    environment:
+      AGENTIQUE_API_URL: http://backend:8000
+      AGENTIQUE_API_TOKEN: ${AGENTIQUE_API_TOKEN:-}
+      AGENTIQUE_MCP_ALLOW_APPROVALS: ${AGENTIQUE_MCP_ALLOW_APPROVALS:-false}
+    ports:
+      - "127.0.0.1:${MCP_PORT:-8001}:8001"
     depends_on:
       - backend
     restart: unless-stopped

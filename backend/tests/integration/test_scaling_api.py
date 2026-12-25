@@ -86,8 +86,9 @@ def test_rag_search_is_filtered_by_organization(tmp_path: Path) -> None:
 def test_health_reports_queue_backend(quota_client: TestClient) -> None:
     health = quota_client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["version"] == "0.5.0"
+    assert health.json()["version"] == "0.6.0"
     assert health.json()["queue"] == "memory"
+    assert health.json()["voice"] == {"asr": "stub", "tts": "stub", "transport": "websocket"}
     observability = quota_client.get("/api/observability")
     assert observability.status_code == 200
     quotas = observability.json()["runtime"]["quotas"]

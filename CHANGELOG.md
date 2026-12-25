@@ -15,6 +15,38 @@ Voir le [processus de release](docs/processus-release.md) et les [décisions d'a
 
 ## [Non publié]
 
+## [0.6.0] — 2026-12-25
+
+Branche : `release/v0.6.0`. Voix serveur, MCP officiel et qualité.
+
+### Ajouté
+
+- Voix serveur : ports `AsrProvider`/`TtsProvider` (`backend/app/voice.py`) avec adaptateurs `stub` (double de démonstration explicitement étiqueté `is_stub`, WAV de silence valide pour le TTS), `command` (moteur externe par stdin/stdout — point d'extension documenté pour whisper/piper) et `disabled` (échec propre). Aucune dépendance lourde ajoutée au backend.
+- Session vocale : nouveau message WebSocket `audio_turn` (audio base64 borné par `VOICE_AUDIO_MAX_BYTES`) transcrit côté serveur (`voice.transcript_final`), et synthèse de la réponse envoyée en `voice.audio` après le tour texte, sans jamais casser le tour en cas d'échec TTS. `GET /api/health` expose `voice` (asr, tts, transport).
+- Serveur MCP officiel : processus séparé `mcp-server/` sur le SDK Python officiel `mcp` (FastMCP, transports stdio et streamable-http), consommant l'API REST du backend. Outils : `tools_list`, `rag_search`, `incident_analyze`, `tasks_list`, `task_get`, `task_submit` et `incident_approve_fix` — ce dernier protégé par une double garde (`AGENTIQUE_MCP_ALLOW_APPROVALS=true` côté serveur **et** `confirm=true` à l'appel). Authentification par jeton JWT alignée sur l'existant (`AGENTIQUE_API_TOKEN`). Service Compose optionnel derrière le profil `mcp` ; job CI dédié avec tests du protocole réel (transport mémoire du SDK).
+- Évaluation qualité : harnais reproductible (`backend/app/evaluation.py`), jeu de scénarios versionné `evaluation/scenarios.json` (6 incidents, 3 questions RAG), métriques (taux de réussite, précision incidents, pertinence des citations, latences moyenne/p95), script `scripts/evaluate.py` avec rapport JSON et seuils planchers, test d'intégration anti-régression.
+- Scans de sécurité en CI (nouveau job « Sécurité ») : `pip-audit` sur les dépendances Python (backend et serveur MCP), `npm audit --audit-level=high` dans le job frontend, `bandit` sur le code Python, `gitleaks` sur l'historique (configuration `.gitleaks.toml` : allowlist limitée aux valeurs de développement fictives marquées « fictif »).
+- Documentation : modules « Voix serveur », « Serveur MCP officiel » et « Évaluation qualité », ADR-0007 (ports ASR/TTS, WebSocket maintenant, conception WebRTC différée), modules harness vocal et outils MCP mis à jour.
+
+### Modifié
+
+- Durcissement : la WebSocket vocale exige désormais le jeton JWT **avant acceptation** quand `AUTH_REQUIRED=true` (en-tête `Authorization` ou paramètre `token` ; fermeture `4401` sinon) — ferme la limite connue des v0.4.0/v0.5.0. Le frontend ajoute automatiquement le jeton stocké à l'URL WebSocket. Le tenant de la session vocale est positionné depuis l'utilisateur authentifié.
+- `hashlib.md5` de l'embedding local passe `usedforsecurity=False` (dispersion d'index, pas un usage de sécurité) — finding bandit B324 corrigé à la source.
+
+### Validation
+
+- Nouveaux tests backend : fournisseurs vocaux (stub étiqueté, commande externe réelle, désactivé, inconnu rejeté), WebSocket authentifiée (refus sans jeton et avec jeton invalide, acceptation avec jeton valide, tenant), tour audio de bout en bout (transcription + synthèse WAV), évaluation (jeu versionné à 100 %, seuils). Backend : 83 tests, couverture 86 %.
+- Serveur MCP : 4 tests (protocole réel via transport mémoire, double garde d'approbation, erreurs propres) ; vérification manuelle de bout en bout contre un backend réel (stdio) : découverte des 7 outils, `rag_search`, `incident_analyze`, `task_submit`, `tasks_list` et refus de l'approbation sans opt-in.
+- Évaluation : 9 scénarios, réussite 100 % (incidents 100 %, RAG 100 %), latence moyenne 0,4 ms en processus.
+- Scans : `pip-audit` sans vulnérabilité connue sur les deux jeux de dépendances ; `bandit` à zéro finding ; `gitleaks` sans fuite sur l'arbre source.
+
+### Limites connues
+
+- Aucun moteur de parole réel n'est embarqué : sans moteur externe branché sur l'adaptateur `command`, l'ASR/TTS serveur restent le stub étiqueté. Pas de WebRTC (conception dans l'ADR-0007), pas de VAD ni de streaming audio.
+- Le serveur MCP n'expose ni ressources ni prompts MCP ; l'approbation via MCP reste désactivée par défaut.
+- L'évaluation couvre les moteurs locaux déterministes et les documents amorcés ; elle ne note pas les réponses d'un LLM externe.
+- Une tâche dont le processus meurt pendant le traitement n'est toujours pas reprise automatiquement ; pas de récupération de mot de passe.
+
 ## [0.5.0] — 2026-12-24
 
 Branche : `release/v0.5.0`. Montée en charge : file distribuée, quotas, cache et RAG hybride.

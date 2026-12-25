@@ -40,10 +40,10 @@ class ToolDefinition:
 class ToolRegistry:
     """Registre d'outils inspiré de MCP.
 
-    Ce n'est pas un serveur MCP officiel complet : il n'implémente ni le
-    transport JSON-RPC MCP, ni la négociation de capacités. Il fournit le
-    contrat métier (schémas, permissions, approbation, traces) qui pourra
-    être exposé ensuite via le SDK MCP officiel.
+    Il fournit le contrat métier (schémas, permissions, approbation,
+    traces). Depuis la v0.6.0, le serveur MCP officiel séparé
+    (`mcp-server/`, SDK `mcp`) expose ce registre aux clients externes
+    via l'API REST ; le registre lui-même ne parle pas le protocole MCP.
     """
 
     def __init__(

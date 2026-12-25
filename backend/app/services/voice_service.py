@@ -1,17 +1,43 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from ..config import Settings
 from ..llm import LlmService
+from ..voice import AsrProvider, SynthesizedAudio, Transcript, TtsProvider, build_asr_provider, build_tts_provider
 
 
 class VoiceService:
-    """Produit la réponse d'un tour conversationnel, locale ou via Mistral."""
+    """Produit la réponse d'un tour conversationnel, locale ou via Mistral.
 
-    def __init__(self, settings: Settings, llm: LlmService) -> None:
+    v0.6.0 : le service porte aussi les ports ASR/TTS serveur
+    (transcription d'un tour audio, synthèse de la réponse), construits
+    depuis la configuration et interchangeables (stub, commande externe,
+    désactivé).
+    """
+
+    def __init__(
+        self,
+        settings: Settings,
+        llm: LlmService,
+        asr: AsrProvider | None = None,
+        tts: TtsProvider | None = None,
+    ) -> None:
         self.settings = settings
         self.llm = llm
+        self.asr = asr or build_asr_provider(settings)
+        self.tts = tts or build_tts_provider(settings)
+
+    @property
+    def status(self) -> dict[str, Any]:
+        return {"asr": self.asr.name, "tts": self.tts.name, "transport": "websocket"}
+
+    async def transcribe(self, audio: bytes, *, media_type: str, language: str | None = None) -> Transcript:
+        return await self.asr.transcribe(audio, media_type=media_type, language=language)
+
+    async def synthesize(self, text: str, *, language: str | None = None) -> SynthesizedAudio:
+        return await self.tts.synthesize(text, language=language)
 
     @staticmethod
     def local_response(text: str) -> str:

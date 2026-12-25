@@ -1,0 +1,18 @@
+# Configuration gitleaks (scan de secrets en CI, v0.6.0).
+#
+# Le dépôt contient des valeurs de développement **fictives et
+# documentées comme telles** (défauts Docker Compose, `.env.example`,
+# défaut de `JWT_SECRET` en développement). Par convention du projet,
+# elles portent toutes le marqueur « fictif ». Elles ne sont pas des
+# secrets : l'allowlist ci-dessous les exclut précisément, sans
+# désactiver aucune règle de détection.
+title = "agentique-lab"
+
+[allowlist]
+description = "Valeurs de développement fictives, marquées « fictif », documentées dans le README et .env.example"
+regexes = [
+  '''(?i)[a-z0-9_-]*fictif[a-z0-9_-]*''',
+]
+paths = [
+  '''\.gitleaks\.toml''',
+]

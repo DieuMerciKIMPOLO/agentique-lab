@@ -16,8 +16,9 @@ async def health(container: ContainerDep) -> dict[str, Any]:
     return {
         "status": "ok",
         "service": container.settings.app_name,
-        "version": "0.5.0",
+        "version": "0.6.0",
         "llm": container.llm.status,
+        "voice": container.voice.status,
         "workflows": container.incident_workflows.status,
         "workers": container.settings.worker_count,
         "queue": container.task_queue.name,

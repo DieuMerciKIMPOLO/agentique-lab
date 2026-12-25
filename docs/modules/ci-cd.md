@@ -14,13 +14,15 @@ flowchart LR
     Tag["Tag vX.Y.Z"] --> GHCR
     Tag --> Release["Release + checksum"]
     CI --> Backend["Ruff, mypy, unitaires, intégration, couverture"]
-    CI --> Frontend["ESLint, unitaires, composants, build"]
+    CI --> Frontend["ESLint, npm audit, unitaires, composants, build"]
     CI --> Docker["Smoke test : Compose, API health, frontend"]
+    CI --> MCP["Serveur MCP : Ruff, tests du protocole"]
+    CI --> Secu["Sécurité : pip-audit, bandit, gitleaks"]
 ```
 
 ## Workflows
 
-- `.github/workflows/ci.yml` : lint, types, tests unitaires, tests d'intégration API/WebSocket, couverture backend, tests frontend unitaires/de composants, build et smoke test Docker.
+- `.github/workflows/ci.yml` : lint, types, tests unitaires, tests d'intégration API/WebSocket, couverture backend, tests frontend unitaires/de composants, build et smoke test Docker. Jobs dédiés : serveur MCP (lint + tests) et sécurité (v0.6.0, voir ci-dessous).
 - `.github/workflows/docker-publish.yml` : images backend/frontend vers GHCR sur `main`, tag ou lancement manuel.
 - `.github/workflows/release.yml` : archive source et `SHA256SUMS.txt` sur tag.
 
@@ -33,6 +35,22 @@ flowchart LR
 | Release | `contents: write` |
 
 Le `GITHUB_TOKEN` suffit pour GHCR et la release. Aucun secret Mistral n'est utilisé en CI.
+
+## Scans de sécurité (v0.6.0)
+
+Le job « Sécurité » de la CI exécute, sans casser les jobs existants :
+
+- `pip-audit` sur `backend/requirements.txt` et `mcp-server/requirements.txt` ;
+- `npm audit --audit-level=high` dans le job frontend (après `npm ci`) ;
+- `bandit` sur `backend/app` et `mcp-server/server.py` ;
+- `gitleaks` sur l'historique, avec `.gitleaks.toml` : seule allowlist,
+  les valeurs de développement fictives marquées « fictif » (défauts
+  documentés, pas des secrets).
+
+Tout finding réel doit être corrigé ou documenté comme accepté avec
+justification dans le CHANGELOG de la release. L'analyse CodeQL n'est
+pas activée : bandit + les audits de dépendances couvrent le périmètre
+Python/JS du prototype, avec moins de bruit ; à réévaluer en v1.0.0.
 
 ## CI, publication et déploiement
 
